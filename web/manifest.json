@@ -1,0 +1,12 @@
+{
+ "schema": 1,
+ "built": "2026-12-14T18:16:51.513Z",
+ "source": "webclaw search + FoodScan price rules (src/worker/webprices.js)",
+ "catalogue": 12601,
+ "pricedElsewhere": 8846,
+ "tracked": 0,
+ "withPrice": 0,
+ "due": 10377,
+ "ran": 0,
+ "reason": "no_key"
+}
