@@ -34,5 +34,14 @@ test('integration is lazy, profile guarded, versioned and does not change grade 
  assert.match(daily,/import\('\.\/swap-impact-ui-v1\.mjs'\)/);
  assert.match(daily,/ensureImpactButtons\(view, r\.code\)/);
  assert.match(ui,/profileOK\(b\)/);assert.match(ui,/a\.basis!==b\.basis/);
- assert.match(sw,/foodscan-108\.6\.0-swap1/);
+ assert.match(sw,/foodscan-ui1-108\.6\.0/);
+});
+
+test('frontend cache and reload handshake agree without relabelling the API release',async()=>{
+ const read=path=>readFile(new URL(path,import.meta.url),'utf8');
+ const [sw,native,worker,routes]=await Promise.all([read('../sw.js'),read('../prices/native-v83.js'),read('../src/worker/core.js'),read('../_routes.json')]);
+ const cache=sw.match(/const CACHE = '([^']+)'/)[1],build=native.match(/export const BUILD = '([^']+)'/)[1],version=worker.match(/var VERSION = "([^"]+)"/)[1];
+ assert.equal(cache,build);assert.ok(cache.endsWith('-'+version));assert.equal(cache.startsWith('foodscan-'+version),false);
+ assert.match(native,/b === BUILD/);
+ for(const path of ['/swap-impact-core-v1.mjs','/swap-impact-ui-v1.mjs']){assert.ok(sw.includes("'"+path+"'"));assert.ok(JSON.parse(routes).exclude.includes(path));}
 });
