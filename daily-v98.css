@@ -308,3 +308,45 @@ html[data-fs104-returning] .page.home > .top21 > .trustrow, html[data-fs104-retu
   .fs98-hub:not(:has(.fs100-week, .fs100-list)) > .fs98-sec { grid-column: 1 / -1; }
   .fs98-hub:not(:has(.fs100-week, .fs100-list)) .fs99-list { max-width: 620px; }
 }
+
+/* Swap Lab: scoped, responsive, no animation requirement and no extra fonts. */
+.fsi-open{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:8px 0;padding:9px 16px;border:1px solid #1c6250;border-radius:999px;background:#edf8f3;color:#154e3f;font:700 .85rem system-ui;cursor:pointer;text-align:center;white-space:normal}
+.fsi-open[aria-expanded=true]{background:#154e3f;color:#fff}
+.fsi-panel{grid-column:1/-1;box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:clamp(14px,3vw,24px);margin:10px 0 18px;border:1px solid #d3e5dc;border-radius:24px;background:#fbfdfb;color:#163329;box-shadow:0 16px 46px -30px #164d3f;text-align:start;overflow-wrap:anywhere}
+.fsi-panel *{box-sizing:border-box}
+.fsi-head{margin:-1px -1px 16px;padding:18px;border-radius:17px;background:linear-gradient(135deg,#103d33,#1b6452);color:white}
+.fsi-eyebrow{font:700 .68rem system-ui;letter-spacing:.12em;color:#c1e9d5}
+.fsi-title{font:700 clamp(1.35rem,4vw,2rem)/1.15 system-ui;margin:7px 0;color:white}
+.fsi-sub{font-size:.87rem;line-height:1.5;margin:0;color:#e0f5eb}
+.fsi-products,.fsi-sides,.fsi-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fsi-product{display:flex;flex-direction:column;gap:5px;min-width:0;padding:12px;border:1px solid #dbe8df;border-radius:15px;background:#fff}
+.fsi-kicker{font-size:.68rem;font-weight:700;text-transform:uppercase;color:#41665b}
+.fsi-name{font-size:.95rem;line-height:1.25;overflow-wrap:anywhere}
+.fsi-source{font-size:.73rem;color:#365c50}
+.fsi-controls{margin:16px 0}
+.fsi-control{display:grid;gap:8px;min-width:0;font-size:.79rem;font-weight:600}
+.fsi-control-top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.fsi-value{font-weight:800;color:#155744}
+.fsi-range{width:100%;min-height:36px;accent-color:#17694f;cursor:pointer}
+.fsi-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:#e9f0eb;border-radius:13px;padding:5px;margin:0 0 12px}
+.fsi-tab{min-height:44px;padding:6px;border:0;background:transparent;border-radius:10px;color:#274b3e;font:700 .79rem system-ui;cursor:pointer}
+.fsi-tab[aria-pressed=true]{background:#164f3e;color:white;box-shadow:0 2px 6px #153d3420}
+.fsi-results{display:grid;gap:8px}
+.fsi-metric{padding:12px;border:1px solid #dbe8df;border-radius:15px;background:#fff}
+.fsi-metric-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.fsi-metric-head h4{font:700 .86rem system-ui;margin:0;color:#19392e}
+.fsi-delta{font:700 .78rem system-ui;color:#224c40;text-align:end}
+.fsi-side{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.fsi-number{font:800 clamp(.83rem,2.6vw,1.1rem)/1.3 system-ui;font-variant-numeric:tabular-nums}
+.fsi-badge{display:inline-block;border-radius:6px;padding:3px 6px;font-size:.65rem;font-weight:700}
+.fsi-record{color:#15523f;background:#e4f4ea}.fsi-est{color:#71420a;background:#fff1d3;border:1px dashed #a76d23}.fsi-unknown{color:#515c58;background:#eef1ef}
+.fsi-track{display:block;width:100%;height:6px;border-radius:10px;background:#e6eeea;overflow:hidden}
+.fsi-track i{display:block;height:100%;border-radius:inherit;background:#246c59}
+.fsi-side:nth-child(2) .fsi-track i{background:#598ca3}
+.fsi-range-note,.fsi-note,.fsi-status{font-size:.76rem;line-height:1.5;color:#405e52}
+.fsi-note{margin:10px 0 0}.fsi-status{padding:12px 0}
+.fsi-details{margin-top:13px;border-top:1px solid #dbe8df;padding-top:12px;font-size:.82rem}
+.fsi-details summary{font-weight:700;cursor:pointer}.fsi-peer-title{font-size:.82rem;margin:12px 0 4px}.fsi-peers{padding-left:18px;margin:0;font-size:.72rem;line-height:1.55}.fsi-peers a{color:#15523f}
+.fsi-panel :focus-visible,.fsi-open:focus-visible{outline:3px solid #ba7200;outline-offset:3px}
+@media(max-width:390px){.fsi-controls{grid-template-columns:1fr}.fsi-panel{padding:12px}.fsi-product,.fsi-metric{padding:9px}}
+@media(prefers-reduced-motion:reduce){.fsi-panel *,.fsi-open{transition:none!important;animation:none!important}}

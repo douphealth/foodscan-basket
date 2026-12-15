@@ -662,7 +662,8 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
  * sw.js now activates new builds immediately (skipWaiting + clients.claim). When the controlling worker changes to a
  * different build, the page reloads itself if it is in the background or idle on a non-input route; otherwise it shows a
  * small refresh bar so a scan or typing is never interrupted. */
-export const BUILD = 'foodscan-108.6.0';
+// Match the frontend service-worker cache revision, not the API release alone.
+export const BUILD = 'foodscan-ui1-108.6.0';
 function updateBar() {
   if (document.querySelector('.fp75-update')) return;
   const bar = document.createElement('div'); bar.className = 'fp75-update'; bar.setAttribute('role', 'status');
@@ -680,7 +681,7 @@ if ('serviceWorker' in navigator) {
     ch.port1.onmessage = e => { clearTimeout(to); res(e.data?.build || null); }; try { w.postMessage({type:'GET_BUILD'}, [ch.port2]); } catch { res(null); } });
   sw.addEventListener('controllerchange', async () => {
     if (handled) return; const b = await ask(sw.controller);
-    if (b && b.startsWith(BUILD)) return; // this page already runs the new build
+    if (b && b === BUILD) return; // this page already runs the new build
     handled = true; onNewBuild();
   });
   // Check for a newer build when the app comes back to the foreground.

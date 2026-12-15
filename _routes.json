@@ -49,6 +49,8 @@
     "/prices/*.css",
     "/prices/*.mjs",
     "/pricing-src/*",
-    "/release-qa/prices/*"
+    "/release-qa/prices/*",
+    "/swap-impact-core-v1.mjs",
+    "/swap-impact-ui-v1.mjs"
   ]
 }

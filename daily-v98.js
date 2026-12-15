@@ -691,7 +691,7 @@ function renderProductTrust(view, code) {
     <div><span class="fs98-stat__k">${esc(t.compLabel(aud.have, aud.total))}${aud.missing.length ? ' · ' + esc(t.missingList(aud.missing.map(k => t.fields[k] || k))) : ''}</span><div class="fs98-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
     <ul class="fs98-checks">${checks.map(c => `<li><span class="fs98-dot ${c.tone === 'warn' ? 'fs98-dot--warn' : c.tone === 'bad' ? 'fs98-dot--bad' : c.tone === 'soft' ? 'fs98-dot--soft' : ''}"></span><span>${esc(c.text)}</span></li>`).join('')}</ul>
     ${lensBadges ? `<div class="fs98-sec"><div class="fs98-chips">${lensBadges}</div></div>` : ''}
-    ${priorityChoice ? `<div class="fs98-sec"><p class="fs98-sec__label">${esc(t.priorityTitle)}</p><p><strong>${esc(priorityChoice.product.name)}</strong> · ${esc(priorityChoice.gained.map(id=>LENSES.find(l=>l.id===id)?.[el?'el':'en']).filter(Boolean).join(' · '))}</p><a class="fs98-btn fs98-btn--sm" href="#/compare/${esc(p.barcode)}/${esc(priorityChoice.product.barcode)}">${esc(t.priorityCompare)}</a><p class="fs98-sub">${esc(t.priorityFrom)}</p></div>` : ''}
+    ${priorityChoice ? `<div class="fs98-sec"><p class="fs98-sec__label">${esc(t.priorityTitle)}</p><p><strong>${esc(priorityChoice.product.name)}</strong> · ${esc(priorityChoice.gained.map(id=>LENSES.find(l=>l.id===id)?.[el?'el':'en']).filter(Boolean).join(' · '))}</p><a class="fs98-btn fs98-btn--sm" href="#/compare/${esc(p.barcode)}/${esc(priorityChoice.product.barcode)}" data-fsi-candidate="${esc(priorityChoice.product.barcode)}">${esc(t.priorityCompare)}</a><p class="fs98-sub">${esc(t.priorityFrom)}</p></div>` : ''}
     <div class="fs98-foot">
       <div class="fs98-chips">
         <button type="button" class="fs98-btn fs98-btn--sm" data-fs98-had aria-pressed="${logged}" aria-expanded="${openPick}">${esc(logged ? t.hadTodayDone : t.hadToday)}</button>
@@ -862,6 +862,29 @@ function maybeWarmReport() {
   else setTimeout(run, 300);
 }
 
+/* Swap Lab controls: existing product alternatives only, no new recommendations. */
+function ensureImpactButtons(view, code) {
+  if (!view || !code) return;
+  const selector = 'a.fs88__item[href*="#/p/"], .card--swap a[href*="#/p/"], .fs98-trust a[data-fsi-candidate]';
+  for (const a of view.querySelectorAll(selector)) {
+    const to = a.dataset.fsiCandidate || (a.getAttribute('href').match(/#\/p\/(\d{8,14})(?:[/?]|$)/)||[])[1];
+    if (!to || !validBarcode(String(to)) || sameFood(to, code)) continue;
+    let button = a.nextElementSibling;
+    if (button?.classList.contains('fsi-open') && button.dataset.code === to) continue;
+    button = document.createElement('button'); button.type = 'button'; button.className = 'fsi-open'; button.dataset.code = to;
+    button.textContent = isEl() ? 'Αν αλλάξω προϊόν;' : 'What if I switch?'; button.setAttribute('aria-expanded','false'); a.after(button);
+    button.addEventListener('click', async () => {
+      if (button.getAttribute('aria-expanded') === 'true') { button.nextElementSibling?.classList.contains('fsi-panel') && button.nextElementSibling.remove(); button.setAttribute('aria-expanded','false'); return; }
+      const panel = document.createElement('section'); panel.className = 'fsi-panel'; button.after(panel); button.setAttribute('aria-expanded','true');
+      panel.textContent = isEl() ? 'Φόρτωση…' : 'Loading…';
+      const local = c => newestDailyRecord(readAllRecords().get(recordKey(c)), snapshotRecord(c))?.product || null;
+      const localPeers = () => [...readAllRecords().values(),...snapshotIndex(readRaw('fs591:source-snapshots')).values()].map(r=>r.product);
+      try { const m = await import('./swap-impact-ui-v1.mjs'); if (panel.isConnected && routeInfo().code === code) await m.mountImpact(panel,{baseCode:code,swapCode:to,local,localPeers,language:isEl()?'el':'en'}); }
+      catch { if(panel.isConnected) panel.textContent=isEl()?'Δεν φορτώθηκε. Κλείσε και δοκίμασε ξανά.':'Could not load. Close and try again.'; }
+    });
+  }
+}
+
 function sync() {
   const view = document.getElementById('view');
   if (!view) return;
@@ -876,7 +899,7 @@ function sync() {
     maybeWarmReport();
     return;
   }
-  if (r.page === 'product') ensureSwapButtons(view, r.code);
+  if (r.page === 'product') { ensureSwapButtons(view, r.code); ensureImpactButtons(view, r.code); }
   // Exact storage revision tokens: skip repaint when no input has changed.
   const qk = r.page === 'product' ? globalThis.__fs85quick?.get(r.code) : null;
   const mk = marketNow(), key = [r.page, r.code, lang(), `${mk.code}:${mk.source}:${mk.suggest || ''}`, readSig(PORTION_KEY), recordsKey(labelKeys()), readSig('fs591:source-snapshots'), readSig('fs13:profile'), priorityDepsVersion, readSig(DAILY_KEY), readSig(LENS_KEY), readSig(COMPARE_KEY), readSig(LIST_KEY), priceVersion, qk ? `${qk.kind}:${qk.state}` : '', todayKey()].join('\u0001');
@@ -884,14 +907,14 @@ function sync() {
   if (key === lastKey && present) return;
   lastKey = key;
   if (r.page === 'home') { view.querySelectorAll('.fs98-trust').forEach(n => n.remove()); renderHub(view); }
-  else if (r.page === 'product' && r.code) { view.querySelectorAll('.fs98-hub').forEach(n => n.remove()); renderProductTrust(view, r.code); }
+  else if (r.page === 'product' && r.code) { view.querySelectorAll('.fs98-hub').forEach(n => n.remove()); renderProductTrust(view, r.code); ensureImpactButtons(view, r.code); }
   else view.querySelectorAll('.fs98-hub, .fs98-trust').forEach(n => n.remove());
   renderTray();
 }
 
 let timer = 0;
 function schedule() { if (!timer) timer = setTimeout(() => { timer = 0; sync(); }, 90); }
-const ours = n => { const e = n?.nodeType === 1 ? n : n?.parentElement; return !!e?.closest?.('.fs98-hub, .fs98-trust, .fs98-tray, .fs98-modal, .fs100-add'); };
+const ours = n => { const e = n?.nodeType === 1 ? n : n?.parentElement; return !!e?.closest?.('.fs98-hub, .fs98-trust, .fs98-tray, .fs98-modal, .fs100-add, .fsi-panel, .fsi-open'); };
 function start() {
   const host = document.getElementById('app');
   if (host) new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) schedule(); }).observe(host, { childList: true, subtree: true });
