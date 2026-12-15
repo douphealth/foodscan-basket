@@ -83,3 +83,7 @@ https://:version.:project.pages.dev/*
 
 /daily-v98.css
   Cache-Control: public, max-age=3600
+
+/swap-impact-*.mjs
+  Content-Type: text/javascript; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
