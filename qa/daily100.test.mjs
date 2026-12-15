@@ -188,7 +188,7 @@ test('fix 5 and 7: the compare table names its basis, crowns no winner across g 
 });
 test('fix 6: the data check reads a shared link (snapshot) and the label numbers, and looks again for a few seconds', () => {
   assert.ok(src.includes("'fs591:source-snapshots'") && src.includes('function snapshotRecord('));
-  assert.ok(src.includes('readAllRecords().get(recordKey(code)) || snapshotRecord(code)'));
+  assert.ok(src.includes('newestDailyRecord(readAllRecords().get(recordKey(code)), snapshotRecord(code))'));
   assert.ok(src.includes('trustRetry++ < 10'));
   assert.ok(src.includes('mergeLabel(') && src.includes('labelKeys()'));
 });

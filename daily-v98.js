@@ -4,7 +4,7 @@
  * Logic (and what was checked) lives in daily-v98-core.mjs; this file only draws it.
  * Uses the same engine module as the app (domain-v111.mjs), so grades match and the app's own translated messages are reused. */
 import { assessGrade, dataQuality } from './assets/domain-v111.mjs';
-import { MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady } from './daily-v98-core.mjs';
+import { MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
 
 const LENS_KEY = 'foodscan:lens:v98';
@@ -73,7 +73,7 @@ const TX = {
     welcomeSub: 'Scan or open a food to start your check-in. New phone? Restore your backup and set My Lens below.',
     perBasis: { g: 'per 100 g', ml: 'per 100 ml' },
     mixedBasis: 'These products are not on the same basis (per 100 g and per 100 ml), so no column is marked best.',
-    srcLabel: 'Grade source',
+    srcLabel: 'Grade source', sourceUpdated: 'Database record updated', unknownDate: 'Date not provided', compareUncertain: 'Some records have an uncertain basis or limited evidence. No nutrient winner is highlighted.', equalSwap: (value, unit) => `At equal 100 ${unit} amounts: ${value} g less sugar in the lower-sugar product. Not an intake estimate.`,
     src: { published: 'Published Nutri-Score', calculated: 'Calculated from the record', similar: 'Estimated from similar products', label: 'Your label photo', none: 'No grade on record' },
     srcTip: {
       published: 'The grade published with the record (Open Food Facts). FoodScan checks it against the numbers.',
@@ -161,7 +161,7 @@ const TX = {
     welcomeSub: 'Σκάναρε ή άνοιξε ένα τρόφιμο για να ξεκινήσεις. Νέο κινητό; Επανάφερε το αντίγραφό σου και ρύθμισε τον Φακό σου παρακάτω.',
     perBasis: { g: 'ανά 100 g', ml: 'ανά 100 ml' },
     mixedBasis: 'Αυτά τα προϊόντα δεν έχουν την ίδια βάση (ανά 100 g και ανά 100 ml), οπότε καμία στήλη δεν σημειώνεται ως καλύτερη.',
-    srcLabel: 'Πηγή βαθμού',
+    srcLabel: 'Πηγή βαθμού', sourceUpdated: 'Ενημέρωση εγγραφής στη βάση', unknownDate: 'Χωρίς ημερομηνία', compareUncertain: 'Ορισμένες εγγραφές έχουν αβέβαιη βάση ή ελλιπή στοιχεία. Δεν επισημαίνεται καλύτερη διατροφική τιμή.', equalSwap: (value, unit) => `Για ίση ποσότητα 100 ${unit}: ${value} g λιγότερα σάκχαρα στο προϊόν με τη χαμηλότερη τιμή. Δεν είναι εκτίμηση πρόσληψης.`,
     src: { published: 'Δημοσιευμένο Nutri-Score', calculated: 'Υπολογισμός από την εγγραφή', similar: 'Εκτίμηση από παρόμοια προϊόντα', label: 'Η φωτογραφία της ετικέτας σου', none: 'Χωρίς βαθμό στην εγγραφή' },
     srcTip: {
       published: 'Ο βαθμός που δημοσιεύεται με την εγγραφή (Open Food Facts). Το FoodScan τον ελέγχει με τους αριθμούς.',
@@ -218,7 +218,7 @@ const toggleLens = id => { const s = new Set(getLenses()); s.has(id) ? s.delete(
 const getDailyLog = () => { const a = readJSON(DAILY_KEY, []); return Array.isArray(a) ? a : []; };
 function safeGrade(p) {
   if (!p) return null;
-  try { const v = assessGrade(p); if (v && ['reported', 'estimated'].includes(v.status) && /^[A-E]$/.test(String(v.grade || ''))) return v.grade; } catch {}
+  try { const v = assessGrade(p); if (v?.status === 'withheld') return null; if (v && ['reported', 'estimated'].includes(v.status) && /^[A-E]$/.test(String(v.grade || ''))) return v.grade; } catch { return null; }
   return /^[A-E]$/.test(String(p.labelGrade || '')) ? p.labelGrade : null;   // the shopper's own label calculation, when the database has no grade
 }
 const getList = () => { const a = readJSON(LIST_KEY, []); return Array.isArray(a) ? a.filter(x => x && /^\d{14}$/.test(x.gtin)) : []; };
@@ -269,13 +269,19 @@ function removeDailyLog(at, key) {
 }
 const sameFood = (a, b) => { const x = gtin14(a), y = gtin14(b); return x && y ? x === y : String(a) === String(b); };
 
-const getCompareList = () => { const a = readJSON(COMPARE_KEY, []); return Array.isArray(a) ? a.slice(0, MAX_COMPARE) : []; };
+const getCompareList = () => { const a = readJSON(COMPARE_KEY, []); return Array.isArray(a) ? a.filter(x => x && /^\d{8,14}$/.test(String(x.barcode))).slice(0, MAX_COMPARE) : []; };
+function compareSnapshot(prod) {
+  const n = prod.nutrition || {}, dq = dataQuality(prod);
+  const basis = ['g', 'ml'].includes(prod.basis) ? prod.basis : null;
+  const comparable = dq.state === 'usable' && !!basis && !!prod.basisSource && prod.basisSource !== 'assumed' && !prod.partial && !prod.labelPhoto;
+  return { barcode: String(prod.barcode), name: String(prod.name || prod.barcode).slice(0, 72), brand: String(prod.brand || '').slice(0, 48), basis, comparable, grade: safeGrade(prod), nova: prod.nova ?? null, kcal: num(n.kcal), sugars: num(n.sugars), protein: num(n.protein), fiber: num(n.fiber), salt: num(n.salt) };
+}
 function toggleCompare(prod) {
   if (!prod?.barcode) return false;
   const list = getCompareList(), idx = list.findIndex(x => sameFood(x.barcode, prod.barcode)), n = prod.nutrition || {};
   if (idx >= 0) { list.splice(idx, 1); writeJSON(COMPARE_KEY, list); return false; }
   if (list.length >= MAX_COMPARE) list.shift();
-  list.push({ barcode: String(prod.barcode), name: String(prod.name || prod.barcode).slice(0, 72), brand: String(prod.brand || '').slice(0, 48), basis: prod.basis === 'ml' ? 'ml' : 'g', grade: safeGrade(prod), nova: prod.nova ?? null, kcal: num(n.kcal), sugars: num(n.sugars), protein: num(n.protein), fiber: num(n.fiber), salt: num(n.salt) });
+  list.push(compareSnapshot(prod));
   writeJSON(COMPARE_KEY, list);
   return true;
 }
@@ -303,10 +309,12 @@ function readAllRecords() {
       const p = row?.product || row, code = String(p?.barcode || row?.barcode || '').trim(), k = recordKey(code);
       if (!k) continue;
       const prev = map.get(k), at = row?.at || 0;
-      if (prev) { if (store === 'fs13:saved') prev.saved = true; prev.at = Math.max(prev.at, at); continue; }   // the same product again: one record, saved if any copy is, newest time
-      const lk = labels.get(k);
-      map.set(k, { key: k, product: lk ? mergeLabel(p, readJSON(lk, null)) : p, saved: store === 'fs13:saved', at });
+      map.set(k, newestDailyRecord(prev, { key: k, product: p, saved: store === 'fs13:saved', at }));
     }
+  }
+  for (const [k, rec] of map) {
+    const lk = labels.get(k);
+    if (lk) rec.product = mergeLabel(rec.product, readJSON(lk, null));
   }
   recCache = { key, map };
   return map;
@@ -584,7 +592,7 @@ function renderProductTrust(view, code) {
   const anchor = view.querySelector('.report__main') || view.querySelector('.report');
   if (!anchor) return;
   // 100: a shared link has no history row yet: fall back to the app's own snapshot of the record, and look again for a few seconds while the app writes it
-  const rec = readAllRecords().get(recordKey(code)) || snapshotRecord(code);
+  const rec = newestDailyRecord(readAllRecords().get(recordKey(code)), snapshotRecord(code));
   if (!rec?.product) {
     view.querySelectorAll(`.fs98-trust:not([data-code="${code}"])`).forEach(n => n.remove());
     if (trustRetry++ < 10) setTimeout(schedule, 500);
@@ -601,6 +609,7 @@ function renderProductTrust(view, code) {
   let src = 'none';
   try { const a = assessGrade(p), qk = globalThis.__fs85quick?.get(code); src = provenance({ status: a?.status, grade: a?.grade, quick: qk && qk.state !== 'loading' ? qk.kind : null, label: !!p.labelGrade }); } catch {}
 
+  const sourceDate = typeof p.sourceModified === 'number' && p.sourceModified > 0 && p.sourceModified <= Date.now() + 86400000 ? new Date(p.sourceModified) : null;
   const checks = [];
   if (p.labelPhoto) checks.push({ tone: 'good', text: t.labelNote });
   aud.reasons.forEach(text => checks.push({ tone: 'bad', text }));                       // the app's own (translated) reasons
@@ -633,6 +642,7 @@ function renderProductTrust(view, code) {
       <span class="fs98-badge fs98-badge--${badge}">${esc(label)}</span>
     </div>
     <p class="fs100-srcline"><span class="fs98-stat__k">${esc(t.srcLabel)}</span><span class="fs98-badge fs100-src fs100-src--${esc(src)}" title="${esc(t.srcTip[src])}">${esc(t.src[src])}</span></p>
+    <p class="fs98-sub">${esc(t.sourceUpdated)}: ${esc(sourceDate && Number.isFinite(sourceDate.getTime()) ? sourceDate.toLocaleDateString(el ? 'el-GR' : 'en-GB') : t.unknownDate)}</p>
     <div><span class="fs98-stat__k">${esc(t.compLabel(aud.have, aud.total))}${aud.missing.length ? ' · ' + esc(t.missingList(aud.missing.map(k => t.fields[k] || k))) : ''}</span><div class="fs98-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
     <ul class="fs98-checks">${checks.map(c => `<li><span class="fs98-dot ${c.tone === 'warn' ? 'fs98-dot--warn' : c.tone === 'bad' ? 'fs98-dot--bad' : c.tone === 'soft' ? 'fs98-dot--soft' : ''}"></span><span>${esc(c.text)}</span></li>`).join('')}</ul>
     ${lensBadges ? `<div class="fs98-sec"><div class="fs98-chips">${lensBadges}</div></div>` : ''}
@@ -672,7 +682,11 @@ function closeModal() {
   if (modal && !modal.hidden) { modal.hidden = true; opener?.focus?.(); opener = null; }
 }
 function openCompareModal() {
-  const list = getCompareList(); if (!list.length) return;
+  const records = readAllRecords();
+  const list = getCompareList().map(pin => {
+    const current = newestDailyRecord(records.get(recordKey(pin.barcode)), snapshotRecord(pin.barcode));
+    return current?.product ? { ...compareSnapshot(current.product), barcode: pin.barcode } : { ...pin, comparable: false, basis: null };
+  }); if (!list.length) return;
   const t = tr(), el = isEl(), active = getLenses();
   let modal = document.getElementById('fs98-modal');
   const wasClosed = !modal || modal.hidden;
@@ -693,18 +707,21 @@ function openCompareModal() {
   if (wasClosed) opener = document.activeElement;
   modal.hidden = false;
   modal.setAttribute('aria-label', t.cmpTitle);
-  const best = (k, f) => { const v = list.map(x => x[k]).filter(n => n != null); return v.length > 1 ? f(...v) : null; };
+  const best = (k, f) => compareMetricBest(list, k, f);
   const minSugar = best('sugars', Math.min), minSalt = best('salt', Math.min), minKcal = best('kcal', Math.min), maxProt = best('protein', Math.max), maxFiber = best('fiber', Math.max);
   const mixed = new Set(list.map(x => x.basis)).size > 1;   // a food (per 100 g) beside a drink (per 100 ml): no column is "best"
   const win = (v, b) => (!mixed && b != null && v === b ? 'fs98-win' : '');
   const row = (head, cell) => `<tr><th>${esc(head)}</th>${list.map(x => `<td class="${cell(x)[0]}">${cell(x)[1]}</td>`).join('')}</tr>`;
 
+  const sugarDelta = equalAmountDifference(list, 'sugars');
   modal.innerHTML = `
     <div class="fs98-modal__box">
       <div class="fs98-head"><div><h2 class="fs98-title">${esc(t.cmpTitle)}</h2><p class="fs98-sub">${esc(t.cmpSub)}</p></div><button type="button" class="fs98-btn fs98-btn--sm" data-fs98-close-cmp>${esc(t.cmpClose)}</button></div>
       ${mixed ? `<p class="fs98-sub fs100-mixed" role="note">${esc(t.mixedBasis)}</p>` : ''}
+      ${!mixed && list.some(x => !x.comparable) ? `<p class="fs98-sub" role="note">${esc(t.compareUncertain)}</p>` : ''}
+      ${sugarDelta != null ? `<p class="fs98-sub">${esc(t.equalSwap(dec(Math.abs(sugarDelta)), list[0].basis))}</p>` : ''}
       <div class="fs98-table-wrap"><table class="fs98-table">
-        <thead><tr><th>${esc(t.colMetric)}</th>${list.map(x => `<th><a href="#/p/${esc(x.barcode)}">${esc(x.name)}</a>${x.brand ? `<br><small>${esc(x.brand)}</small>` : ''}<br><small class="fs100-basis">${esc(t.perBasis[x.basis === 'ml' ? 'ml' : 'g'])}</small><br><button type="button" class="fs98-btn fs98-btn--sm" data-fs98-rm="${esc(x.barcode)}">${esc(t.cmpRemove)}</button></th>`).join('')}</tr></thead>
+        <thead><tr><th>${esc(t.colMetric)}</th>${list.map(x => `<th><a href="#/p/${esc(x.barcode)}">${esc(x.name)}</a>${x.brand ? `<br><small>${esc(x.brand)}</small>` : ''}<br><small class="fs100-basis">${esc(t.perBasis[x.basis] || (el ? 'Άγνωστη βάση' : 'Unknown basis'))}</small><br><button type="button" class="fs98-btn fs98-btn--sm" data-fs98-rm="${esc(x.barcode)}">${esc(t.cmpRemove)}</button></th>`).join('')}</tr></thead>
         <tbody>
           ${row(t.mGrade, x => ['', `<span class="fs98-grade fs98-grade--${esc(x.grade || 'U')}">${esc(x.grade || '—')}</span>`])}
           ${row(t.mNova, x => ['', x.nova != null ? `NOVA ${esc(x.nova)}` : '—'])}
@@ -750,7 +767,7 @@ function toggleSwap(b) {
   const cur = getList();
   if (cur.some(x => x.gtin === gk)) writeJSON(LIST_KEY, listRemove(cur, gk));
   else {
-    const rec = readAllRecords().get(recordKey(page)) || snapshotRecord(page);
+    const rec = newestDailyRecord(readAllRecords().get(recordKey(page)), snapshotRecord(page));
     writeJSON(LIST_KEY, listAdd(cur, {
       code: b.dataset.code, name: a.querySelector('.fs88__name')?.textContent || '', brand: a.querySelector('.fs88__brand')?.textContent || '', grade: a.querySelector('.fs88__grade b')?.textContent || '',
       forCode: page, forName: rec?.product?.name || '', forGrade: rec ? safeGrade(rec.product) : null

@@ -349,3 +349,32 @@ export function listSummary(list, prices) {
   }
   return { count: rows.length, graded, improved, gain, priced, current, total: cur.size === 1 ? Math.round(total * 100) / 100 : null, currency: cur.size === 1 ? [...cur][0] : null, cheaper, dearer, best };
 }
+
+/** Prefer the freshest retrieved record; keep the independent saved/activity state.
+ * Never combine nutrition fields from two database snapshots. */
+export function newestDailyRecord(previous, incoming) {
+  if (!previous) return incoming;
+  if (!incoming) return previous;
+  const time = n => typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
+  const a = time(previous.product?.fetchedAt), b = time(incoming.product?.fetchedAt);
+  const previousAt = time(previous.at), incomingAt = time(incoming.at);
+  const useIncoming = a && b ? b > a : (a || previousAt) < (b || incomingAt);
+  return { ...(useIncoming ? incoming : previous), saved: !!(previous.saved || incoming.saved), at: Math.max(previousAt, incomingAt) };
+}
+
+/** A complete, comparable row may highlight a measured nutrient, not overall health.
+ * Legacy pins and assumed units cannot win until their current record is available. */
+export function compareMetricBest(rows, key, choose) {
+  if (!Array.isArray(rows) || rows.length < 2) return null;
+  const basis = rows[0]?.basis;
+  if (!['g', 'ml'].includes(basis) || rows.some(row => row?.basis !== basis || row.comparable !== true || num(row[key]) == null)) return null;
+  const values = rows.map(row => row[key]);
+  if (values.every(v => v === values[0])) return null;
+  return choose(...values);
+}
+
+/** Equal-quantity differences are descriptive, never estimated dietary intake. */
+export function equalAmountDifference(rows, key, amount = 100) {
+  if (rows?.length !== 2 || !Number.isFinite(amount) || amount <= 0 || compareMetricBest(rows, key, Math.min) == null) return null;
+  return Math.round((rows[0][key] - rows[1][key]) * amount) / 100;
+}
