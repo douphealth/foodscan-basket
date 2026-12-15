@@ -177,7 +177,7 @@ test('fix 3: the change key is built from signatures, not from the stored lists'
   const key = src.match(/key = \[r\.page[^\n]*/)[0];   // 102: the line is "const mk = marketNow(), key = [...", the country is part of the key
   assert.ok(!key.includes('readRaw('), 'no raw megabyte string in the key');
   for (const k of ['readSig(PORTION_KEY)', 'readSig(DAILY_KEY)', 'readSig(COMPARE_KEY)', 'readSig(LIST_KEY)', 'recordsKey(', 'mk.code']) assert.ok(key.includes(k), k);
-  assert.match(src, /const sig = s => \(s \? `\$\{s\.length\}:\$\{s\.slice\(0, 48\)\}:\$\{s\.slice\(-48\)\}` : '0'\);/);
+  assert.match(src, /const readSig = key => revisionFor\(key, readRaw\(key\)\)/);
 });
 test('fix 5 and 7: the compare table names its basis, crowns no winner across g and ml, and formats energy like the hub', () => {
   assert.match(src, /const mixed = new Set\(list\.map\(x => x\.basis\)\)\.size > 1;/);
@@ -188,7 +188,7 @@ test('fix 5 and 7: the compare table names its basis, crowns no winner across g 
 });
 test('fix 6: the data check reads a shared link (snapshot) and the label numbers, and looks again for a few seconds', () => {
   assert.ok(src.includes("'fs591:source-snapshots'") && src.includes('function snapshotRecord('));
-  assert.ok(src.includes('readAllRecords().get(recordKey(code)) || snapshotRecord(code)'));
+  assert.ok(src.includes('newestDailyRecord(readAllRecords().get(recordKey(code)), snapshotRecord(code))'));
   assert.ok(src.includes('trustRetry++ < 10'));
   assert.ok(src.includes('mergeLabel(') && src.includes('labelKeys()'));
 });

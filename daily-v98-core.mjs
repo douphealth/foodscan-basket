@@ -349,3 +349,95 @@ export function listSummary(list, prices) {
   }
   return { count: rows.length, graded, improved, gain, priced, current, total: cur.size === 1 ? Math.round(total * 100) / 100 : null, currency: cur.size === 1 ? [...cur][0] : null, cheaper, dearer, best };
 }
+
+/** Prefer the freshest retrieved record; keep the independent saved/activity state.
+ * Never combine nutrition fields from two database snapshots. */
+export function newestDailyRecord(previous, incoming) {
+  if (!previous) return incoming;
+  if (!incoming) return previous;
+  const time = n => typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
+  const a = time(previous.product?.fetchedAt), b = time(incoming.product?.fetchedAt);
+  const previousAt = time(previous.at), incomingAt = time(incoming.at);
+  const useIncoming = a && b ? b > a : (a || previousAt) < (b || incomingAt);
+  return { ...(useIncoming ? incoming : previous), saved: !!(previous.saved || incoming.saved), at: Math.max(previousAt, incomingAt) };
+}
+
+/** A complete, comparable row may highlight a measured nutrient, not overall health.
+ * Legacy pins and assumed units cannot win until their current record is available. */
+export function compareMetricBest(rows, key, choose) {
+  if (!Array.isArray(rows) || rows.length < 2) return null;
+  const basis = rows[0]?.basis;
+  if (!['g', 'ml'].includes(basis) || rows.some(row => row?.basis !== basis || row.comparable !== true || num(row[key]) == null)) return null;
+  const values = rows.map(row => row[key]);
+  if (values.every(v => v === values[0])) return null;
+  return choose(...values);
+}
+
+/** Equal-quantity differences are descriptive, never estimated dietary intake. */
+export function equalAmountDifference(rows, key, amount = 100) {
+  if (rows?.length !== 2 || !Number.isFinite(amount) || amount <= 0 || compareMetricBest(rows, key, Math.min) == null) return null;
+  return Math.round((rows[0][key] - rows[1][key]) * amount) / 100;
+}
+
+/** Exact change tracking: don't miss a same-length edit in the middle of a record.
+ * Store small revision tokens in render keys, not whole JSON strings. */
+export function createRevisionTracker(limit = 512) {
+  const entries = new Map(); let sequence = 0;
+  return (key, raw) => {
+    const previous = entries.get(key);
+    if (previous && previous.raw === raw) return previous.revision;
+    const revision = ++sequence;
+    entries.delete(key); entries.set(key, { raw, revision });
+    if (entries.size > limit) entries.delete(entries.keys().next().value);
+    return revision;
+  };
+}
+
+/** Parse source snapshots once per actual storage change; look up by canonical barcode. */
+export function createSnapshotIndex(keyFor) {
+  let previous, index = new Map();
+  return raw => {
+    if (raw === previous) return index;
+    previous = raw; index = new Map();
+    let rows; try { rows = JSON.parse(raw || '[]'); } catch { return index; }
+    if (!Array.isArray(rows)) return index;
+    for (const p of rows.slice(0, 36)) {
+      const key = p && keyFor(String(p.barcode || ''));
+      if (!key || !p.nutrition || typeof p.nutrition !== 'object' || Array.isArray(p.nutrition)) continue;
+      index.set(key, newestDailyRecord(index.get(key), { key, product: p, saved: false, at: 0 }));
+    }
+    return index;
+  };
+}
+
+/** Selected lenses are explicit preferences, not a score or a health diagnosis.
+ * An upgrade must resolve a known unmet preference, lose none, and have no
+ * increase in reported sugars, saturated fat or salt. External evidence and
+ * restriction checks are supplied by the existing recommendation engines. */
+export function priorityUpgrade(base, candidates, lensIds, eligible) {
+  const ids = [...new Set(lensIds || [])].filter(id => LENSES.some(l => l.id === id));
+  if (!ids.length || !base || !['g', 'ml'].includes(base.basis)) return null;
+  const verdict = (id,p) => id === 'highFiber' && p.basis !== 'g' ? null : lensVerdict(id,p);
+  const before = ids.map(id => verdict(id,base));
+  if (!before.includes(false) || before.includes(null)) return null;
+  const bn = numbers(base), guard = ['sugars','sat','salt'];
+  if (guard.some(k => bn[k] == null)) return null;
+  let best = null;
+  for (const p of candidates || []) {
+    if (!p || p.basis !== base.basis || String(p.barcode).padStart(14,'0') === String(base.barcode).padStart(14,'0') || !eligible(base,p)) continue;
+    const pn = numbers(p), after = ids.map(id => verdict(id,p));
+    if (guard.some(k => pn[k] == null || pn[k] > bn[k]) || after.includes(null) || before.some((v,i) => v && !after[i])) continue;
+    if (bn.kcal != null && (pn.kcal == null || pn.kcal > bn.kcal * 1.2 + 10)) continue;
+    if ([1,2,3,4].includes(Number(base.nova)) && [1,2,3,4].includes(Number(p.nova)) && Number(p.nova) > Number(base.nova)) continue;
+    const gained = ids.filter((_,i) => before[i] === false && after[i] === true);
+    if (!gained.length) continue;
+    if (!best || gained.length > best.gained.length || gained.length === best.gained.length && String(p.barcode).localeCompare(String(best.product.barcode)) < 0) best = { product: p, gained };
+  }
+  return best;
+}
+
+/** Speculative loading is optional: only after the camera or manual input is
+ * ready, never on a background tab or a constrained connection. */
+export function canWarmReport({ready=false,hidden=false,saveData=false,effectiveType=''}={}) {
+  return ready && !hidden && !saveData && (!effectiveType || effectiveType === '4g');
+}
