@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newestDailyRecord, compareMetricBest, equalAmountDifference } from '../daily-v98-core.mjs';
+import { newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade } from '../daily-v98-core.mjs';
 
 test('a new scan replaces old nutrition without losing the saved flag', () => {
  const old={at:30,saved:true,product:{fetchedAt:10,nutrition:{sugars:20}}};
@@ -23,4 +23,27 @@ test('equal amount comparison is not intake and is only available for a comparab
  assert.equal(equalAmountDifference([a,b],'sugars',50),3);
  assert.equal(equalAmountDifference([a,{...b,basis:'g'}],'sugars'),null);
  assert.equal(equalAmountDifference([a,b,b],'sugars'),null);
+});
+
+test('exact revisions detect same-length middle edits and ignore unchanged values', () => {
+ const rev=createRevisionTracker(); const first='x'.repeat(48)+'123'+'y'.repeat(48);
+ const a=rev('history',first); assert.equal(rev('history',first),a);
+ assert.notEqual(rev('history',first.replace('123','456')),a);
+});
+test('snapshot index reuses parsed records and replaces them when storage changes', () => {
+ const index=createSnapshotIndex(s=>s.padStart(14,'0'));
+ const first=JSON.stringify([{barcode:'12345678',fetchedAt:1,nutrition:{sugars:5}}]);
+ const map=index(first); assert.equal(index(first),map);
+ const next=index(first.replace('"sugars":5','"sugars":8'));
+ assert.notEqual(next,map); assert.equal(next.get('00000012345678').product.nutrition.sugars,8);
+ assert.equal(index('bad JSON').size,0);
+});
+test('personal upgrade resolves selected unmet rules without losing met rules or increasing adverse nutrients', () => {
+ const base={barcode:'12345678',basis:'g',nutrition:{sugars:10,saturatedFat:1,salt:.2,kcal:100,protein:6,fiber:2}};
+ const good={...base,barcode:'12345679',nutrition:{...base.nutrition,sugars:3,fiber:7}};
+ assert.deepEqual(priorityUpgrade(base,[good],['lowSugar','highFiber','highProt'],()=>true).gained,['lowSugar','highFiber']);
+ for(const p of [{...good,nutrition:{...good.nutrition,salt:.3}},{...good,nutrition:{...good.nutrition,protein:2}},{...good,nutrition:{...good.nutrition,salt:null}},{...good,basis:'ml'}]) assert.equal(priorityUpgrade(base,[p],['lowSugar','highProt'],()=>true),null);
+ assert.equal(priorityUpgrade(base,[good],['lowSugar'],()=>false),null);
+ assert.equal(priorityUpgrade(base,[good],[],()=>true),null);
+ assert.equal(priorityUpgrade({...base,nutrition:{...base.nutrition,sugars:null}},[good],['lowSugar'],()=>true),null);
 });
