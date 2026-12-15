@@ -23,7 +23,7 @@ export function nutritionEvidence(p,peers=[],eligible=()=>false){
  }
  for(const [key] of METRICS){
   const v=p?.nutrition?.[key];
-  if(reportedOK(p)&&finite(v)){out[key]={value:v,lo:v,hi:v,kind:p.labelPhoto||p.provenance==='local'?'label':'reported',peers:[]};continue;}
+  if(reportedOK(p)&&finite(v)){out[key]={value:v,lo:v,hi:v,kind:p.provenance==='local'?'label':p.labelPhoto?'mixed':p.impactBasisConfirmed?'confirmed':'reported',peers:[]};continue;}
   const sources=candidates.filter(q=>finite(q.nutrition[key])).slice(0,12);
   if(sources.length<3){out[key]=null;continue;}
   const values=sources.map(q=>q.nutrition[key]).sort((a,b)=>a-b);
@@ -39,4 +39,29 @@ export function scenario(a,b,amount,frequency,horizon='serving'){
   if(!x||!y||![x.value,y.value,x.lo,x.hi,y.lo,y.hi].every(finite))return {key,a:x||null,b:y||null,delta:null,factor};
   return {key,a:x,b:y,delta:(y.value-x.value)*factor,lo:(y.lo-x.hi)*factor,hi:(y.hi-x.lo)*factor,estimated:x.kind==='estimated'||y.kind==='estimated',factor};
  });
+}
+
+/** A user must explicitly match the source figures to the package's per-100 column.
+ * This only changes the scenario copy, never the saved source record or the grade. */
+export function confirmImpactBasis(p,unit){
+ if(!p||basisOK(p)||!['g','ml'].includes(unit)||p.partial||p.nutritionInvalid||p.nutritionEstimated||!METRICS.some(([key])=>finite(p.nutrition?.[key])))return null;
+ return {...p,basis:unit,basisSource:'user-confirmed',impactBasisConfirmed:true};
+}
+/** Direction is conditional on common nutrition goals, not an overall health verdict.
+ * Energy, total fat and carbs do not have a universal preferred direction. */
+export function impactTone(row){
+ if(row?.delta==null)return 'missing';
+ if(!Number.isFinite(row.delta)||!Number.isFinite(row.lo)||!Number.isFinite(row.hi))return 'missing';
+ if(row.delta===0&&row.lo===0&&row.hi===0)return 'same';
+ if(row.estimated&&row.lo<=0&&row.hi>=0)return 'uncertain';
+ const less=['sugars','saturatedFat','salt'].includes(row.key);
+ const more=['protein','fiber'].includes(row.key);
+ if(!less&&!more)return 'neutral';
+ return (less&&row.delta<0||more&&row.delta>0)?'advantage':'tradeoff';
+}
+export function impactPeriods(a,b,amount,frequency){
+ const serving=scenario(a,b,amount,frequency,'serving');
+ const week=scenario(a,b,amount,frequency,'week');
+ const month=scenario(a,b,amount,frequency,'month');
+ return week.map((row,i)=>({key:row.key,tone:impactTone(row),serving:serving[i],week:row,month:month[i]}));
 }

@@ -862,26 +862,76 @@ function maybeWarmReport() {
   else setTimeout(run, 300);
 }
 
-/* Swap Lab controls: existing product alternatives only, no new recommendations. */
+/* One full-width impact panel per alternative CARD, not one per link.
+ * Automatically reveal only the first visible comparison; other cards are on demand. */
+let impactRoute = '', impactAuto = false, impactOpen = new Set(), impactWatch = null;
+const impactKey = (card, to) => (card.closest('.card--swap') ? 'options:' : card.closest('.fs98-trust') ? 'priority:' : 'swaps:') + gtin14(to);
 function ensureImpactButtons(view, code) {
   if (!view || !code) return;
+  if (impactRoute !== code) {
+    impactWatch?.disconnect(); impactWatch = null;
+    impactRoute = code; impactAuto = false; impactOpen = new Set();
+  }
   const selector = 'a.fs88__item[href*="#/p/"], .card--swap a[href*="#/p/"], .fs98-trust a[data-fsi-candidate]';
+  const cards = new Map();
   for (const a of view.querySelectorAll(selector)) {
     const to = a.dataset.fsiCandidate || (a.getAttribute('href').match(/#\/p\/(\d{8,14})(?:[/?]|$)/)||[])[1];
     if (!to || !validBarcode(String(to)) || sameFood(to, code)) continue;
-    let button = a.nextElementSibling;
-    if (button?.classList.contains('fsi-open') && button.dataset.code === to) continue;
-    button = document.createElement('button'); button.type = 'button'; button.className = 'fsi-open'; button.dataset.code = to;
-    button.textContent = isEl() ? 'Αν αλλάξω προϊόν;' : 'What if I switch?'; button.setAttribute('aria-expanded','false'); a.after(button);
-    button.addEventListener('click', async () => {
-      if (button.getAttribute('aria-expanded') === 'true') { button.nextElementSibling?.classList.contains('fsi-panel') && button.nextElementSibling.remove(); button.setAttribute('aria-expanded','false'); return; }
-      const panel = document.createElement('section'); panel.className = 'fsi-panel'; button.after(panel); button.setAttribute('aria-expanded','true');
-      panel.textContent = isEl() ? 'Φόρτωση…' : 'Loading…';
+    let card = a.closest('.nutrition-option, .swap, li.prow') || (a.matches('.fs88__item') ? a.closest('li') : a.matches('[data-fsi-candidate]') ? a.closest('.fs98-sec') : null);
+    if (card?.matches('a')) card = card.parentElement;
+    if (card && !cards.has(card)) cards.set(card, to);
+  }
+  let first = null;
+  for (const [card,to] of cards) {
+    const key = impactKey(card,to);
+    let slot = card.querySelector(':scope > .fsi-slot');
+    if (slot && slot.dataset.key !== key) { slot.remove(); slot = null; }
+    if (slot) { if (!first && !card.closest('.fs98-trust')) first = slot; continue; }
+    // Remove controls left by the former link-based integration.
+    for (const obsolete of card.querySelectorAll('.fsi-open,.fsi-panel')) if (!obsolete.closest('.fsi-slot')) obsolete.remove();
+    slot = document.createElement('div'); slot.className = 'fsi-slot'; slot.dataset.key = key;
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'fsi-open';
+    const title = document.createElement('span'), hint = document.createElement('small'), arrow = document.createElement('span');
+    arrow.className = 'fsi-open-arrow'; arrow.setAttribute('aria-hidden','true'); arrow.textContent = '↗';
+    const words = document.createElement('span'); words.className = 'fsi-open-words'; words.append(title,hint); button.append(words,arrow);
+    const setButton = open => {
+      button.setAttribute('aria-expanded',String(open));
+      title.textContent = isEl() ? (open ? 'Απόκρυψη επίδρασης' : 'Δες την επίδραση της αλλαγής') : (open ? 'Hide swap impact' : 'See your swap impact');
+      hint.textContent = isEl() ? '7 ημέρες · 30 ημέρες' : '7 days · 30 days · pros & cons';
+    };
+    setButton(false); slot.append(button);
+    const actions = card.querySelector(':scope > .row-actions');
+    if (actions) actions.before(slot); else card.append(slot);
+    const open = async () => {
+      if (!slot.isConnected || routeInfo().code !== code || button.getAttribute('aria-expanded') === 'true') return;
+      impactOpen.add(key); setButton(true);
+      const panel = document.createElement('section'); panel.className = 'fsi-panel'; slot.append(panel);
+      panel.textContent = isEl() ? 'Φόρτωση…' : 'Checking nutrition…';
       const local = c => newestDailyRecord(readAllRecords().get(recordKey(c)), snapshotRecord(c))?.product || null;
       const localPeers = () => [...readAllRecords().values(),...snapshotIndex(readRaw('fs591:source-snapshots')).values()].map(r=>r.product);
       try { const m = await import('./swap-impact-ui-v1.mjs'); if (panel.isConnected && routeInfo().code === code) await m.mountImpact(panel,{baseCode:code,swapCode:to,local,localPeers,language:isEl()?'el':'en'}); }
       catch { if(panel.isConnected) panel.textContent=isEl()?'Δεν φορτώθηκε. Κλείσε και δοκίμασε ξανά.':'Could not load. Close and try again.'; }
+    };
+    slot._fsiOpen = open;
+    button.addEventListener('click', () => {
+      impactAuto = true; impactWatch?.disconnect(); impactWatch = null;
+      if (button.getAttribute('aria-expanded') === 'true') { impactOpen.delete(key); slot.querySelector('.fsi-panel')?.remove(); setButton(false); }
+      else open();
     });
+    if (impactOpen.has(key)) open();
+    if (!first && !card.closest('.fs98-trust')) first = slot;
+  }
+  if (!impactAuto && first && first._fsiOpen) {
+    if (typeof IntersectionObserver !== 'undefined') {
+      if (impactWatch?._target !== first) {
+        impactWatch?.disconnect();
+        impactWatch = new IntersectionObserver(entries => {
+          if (!entries.some(e => e.isIntersecting) || impactAuto || !first.isConnected || routeInfo().code !== code) return;
+          impactAuto = true; impactWatch?.disconnect(); impactWatch = null; first._fsiOpen();
+        }, {threshold:0.1});
+        impactWatch._target = first; impactWatch.observe(first);
+      }
+    } else { impactAuto = true; first._fsiOpen(); }
   }
 }
 
@@ -889,7 +939,7 @@ function sync() {
   const view = document.getElementById('view');
   if (!view) return;
   const r = routeInfo(), where = `${r.page}:${r.code}`;
-  if (where !== lastWhere) { lastWhere = where; picker = null; trustRetry = 0; closeModal(); }   // the amounts row and the compare dialog belong to one page: leaving it closes them
+  if (where !== lastWhere) { lastWhere = where; impactWatch?.disconnect(); impactWatch = null; impactRoute = ''; impactAuto = false; impactOpen = new Set(); picker = null; trustRetry = 0; closeModal(); }   // the amounts row and the compare dialog belong to one page: leaving it closes them
   if (r.page === 'scan') {
     // Do not parse history, enumerate label storage, check prices or render
     // overlays while the camera is decoding frames. Pinned products stay saved.
@@ -914,7 +964,7 @@ function sync() {
 
 let timer = 0;
 function schedule() { if (!timer) timer = setTimeout(() => { timer = 0; sync(); }, 90); }
-const ours = n => { const e = n?.nodeType === 1 ? n : n?.parentElement; return !!e?.closest?.('.fs98-hub, .fs98-trust, .fs98-tray, .fs98-modal, .fs100-add, .fsi-panel, .fsi-open'); };
+const ours = n => { const e = n?.nodeType === 1 ? n : n?.parentElement; return !!e?.closest?.('.fs98-hub, .fs98-trust, .fs98-tray, .fs98-modal, .fs100-add, .fsi-slot, .fsi-panel, .fsi-open'); };
 function start() {
   const host = document.getElementById('app');
   if (host) new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) schedule(); }).observe(host, { childList: true, subtree: true });
