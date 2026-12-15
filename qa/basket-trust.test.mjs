@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade } from '../daily-v98-core.mjs';
+import { newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from '../daily-v98-core.mjs';
 
 test('a new scan replaces old nutrition without losing the saved flag', () => {
  const old={at:30,saved:true,product:{fetchedAt:10,nutrition:{sugars:20}}};
@@ -46,4 +46,22 @@ test('personal upgrade resolves selected unmet rules without losing met rules or
  assert.equal(priorityUpgrade(base,[good],['lowSugar'],()=>false),null);
  assert.equal(priorityUpgrade(base,[good],[],()=>true),null);
  assert.equal(priorityUpgrade({...base,nutrition:{...base.nutrition,sugars:null}},[good],['lowSugar'],()=>true),null);
+});
+
+test('report warmup runs only after scanner readiness and respects data-saving settings', () => {
+ assert.equal(canWarmReport({ready:true,effectiveType:'4g'}),true);
+ assert.equal(canWarmReport({ready:true}),true);
+ for (const conditions of [{ready:false},{ready:true,hidden:true},{ready:true,saveData:true},{ready:true,effectiveType:'3g'},{ready:true,effectiveType:'2g'},{ready:true,effectiveType:'slow-2g'}]) assert.equal(canWarmReport(conditions),false);
+});
+test('camera route bypasses daily history and price work, and warms the real report entry', async () => {
+ const {readFile}=await import('node:fs/promises');
+ const ui=await readFile(new URL('../daily-v98.js',import.meta.url),'utf8');
+ const shell=await readFile(new URL('../assets/app-V52SOTA1-v111.js',import.meta.url),'utf8');
+ const sync=ui.slice(ui.indexOf('function sync()'),ui.indexOf('let timer = 0;'));
+ const scanner=sync.slice(sync.indexOf("if (r.page === 'scan')"),sync.indexOf("if (r.page === 'product')"));
+ assert.match(scanner,/maybeWarmReport\(\);\s*return;/);
+ assert.doesNotMatch(scanner,/readSig\(|readAllRecords\(|labelKeys\(|wantPrices\(/);
+ assert.match(ui,/const REPORT_ENTRY = '\/assets\/chunk-4U25V521-v111\.js'/);
+ assert.ok(shell.includes('import("./chunk-4U25V521-v111.js")'));
+ assert.match(ui,/link\.setAttribute\('fetchpriority','low'\)/);
 });

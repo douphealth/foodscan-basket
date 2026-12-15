@@ -435,3 +435,9 @@ export function priorityUpgrade(base, candidates, lensIds, eligible) {
   }
   return best;
 }
+
+/** Speculative loading is optional: only after the camera or manual input is
+ * ready, never on a background tab or a constrained connection. */
+export function canWarmReport({ready=false,hidden=false,saveData=false,effectiveType=''}={}) {
+  return ready && !hidden && !saveData && (!effectiveType || effectiveType === '4g');
+}

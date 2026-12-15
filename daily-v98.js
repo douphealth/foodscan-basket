@@ -4,7 +4,7 @@
  * Logic (and what was checked) lives in daily-v98-core.mjs; this file only draws it.
  * Uses the same engine module as the app (domain-v111.mjs), so grades match and the app's own translated messages are reused. */
 import { assessGrade, dataQuality, validBarcode } from './assets/domain-v111.mjs';
-import { MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade } from './daily-v98-core.mjs';
+import { MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
 
 const LENS_KEY = 'foodscan:lens:v98';
@@ -376,6 +376,7 @@ function routeInfo() {
   const h = location.hash.startsWith('#/') ? location.hash.slice(1).split('?')[0] : location.pathname;
   const m = h.match(/^\/p\/(\d{8,14})\/?$/);
   if (m) return { page: 'product', code: m[1] };
+  if (/^\/scan\/?$/.test(h)) return { page: 'scan', code: '' };
   if (h === '/' || h === '' || h === '/index.html') return { page: 'home', code: '' };
   return { page: 'other', code: '' };
 }
@@ -836,11 +837,45 @@ function ensureSwapButtons(view, code) {
   }
 }
 
+// Warm only the existing report module, not product data, while the scanner is
+// already ready. The normal router reuses the same URL; no new API requests.
+let warmScheduled = false;
+const REPORT_ENTRY = '/assets/chunk-4U25V521-v111.js';
+function scannerReady() {
+  const cam = document.getElementById('cam');
+  return !!(cam && !cam.paused && cam.readyState >= 2) || document.activeElement?.id === 'digits';
+}
+function reportWarmAllowed() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  return routeInfo().page === 'scan' && canWarmReport({ready:scannerReady(),hidden:document.hidden,saveData:conn?.saveData,effectiveType:conn?.effectiveType});
+}
+function maybeWarmReport() {
+  if (warmScheduled || !reportWarmAllowed() || document.querySelector('link[rel="modulepreload"][href="'+REPORT_ENTRY+'"]')) return;
+  warmScheduled = true;
+  const run = () => {
+    warmScheduled = false;
+    if (!reportWarmAllowed() || document.querySelector('link[rel="modulepreload"][href="'+REPORT_ENTRY+'"]')) return;
+    const link = document.createElement('link'); link.rel = 'modulepreload'; link.href = REPORT_ENTRY;
+    link.setAttribute('fetchpriority','low'); document.head.append(link);
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run);
+  else setTimeout(run, 300);
+}
+
 function sync() {
   const view = document.getElementById('view');
   if (!view) return;
   const r = routeInfo(), where = `${r.page}:${r.code}`;
   if (where !== lastWhere) { lastWhere = where; picker = null; trustRetry = 0; closeModal(); }   // the amounts row and the compare dialog belong to one page: leaving it closes them
+  if (r.page === 'scan') {
+    // Do not parse history, enumerate label storage, check prices or render
+    // overlays while the camera is decoding frames. Pinned products stay saved.
+    lastKey = where;
+    const tray = document.getElementById('fs98-tray'); if (tray) tray.hidden = true;
+    view.querySelectorAll('.fs98-hub, .fs98-trust').forEach(n => n.remove());
+    maybeWarmReport();
+    return;
+  }
   if (r.page === 'product') ensureSwapButtons(view, r.code);
   // Exact storage revision tokens: skip repaint when no input has changed.
   const qk = r.page === 'product' ? globalThis.__fs85quick?.get(r.code) : null;
@@ -861,6 +896,9 @@ function start() {
   const host = document.getElementById('app');
   if (host) new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) schedule(); }).observe(host, { childList: true, subtree: true });
   addEventListener('hashchange', schedule); addEventListener('popstate', schedule); addEventListener('storage', schedule); addEventListener('fs:language', schedule);
+  document.addEventListener('playing', e => { if(e.target?.id === 'cam') maybeWarmReport(); }, true);
+  document.addEventListener('focusin', e => { if(e.target?.id === 'digits') maybeWarmReport(); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) maybeWarmReport(); });
   addEventListener('foodscan:market', () => { priceBook.clear(); priceVersion++; schedule(); });   // 102: the country was changed on another page (Prices, a product card): the hub follows
   schedule();
 }
