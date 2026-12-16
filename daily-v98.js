@@ -6,6 +6,7 @@
 import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v111.mjs';
 import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
+import { mountStudioHome, enhanceStudioScanner } from './foodscan-studio-v1.mjs';
 
 const LENS_KEY = 'foodscan:lens:v98';
 const DAILY_KEY = 'foodscan:daily:v98';
@@ -582,7 +583,10 @@ function renderHub(view) {
   const records = readAllRecords(), log = getDailyLog(), list = getList(), t = tr(), el = isEl();
   const welcome = !records.size && !log.length && !list.length;
   let hub = view.querySelector('.fs98-hub');
-  if (!hub) { hub = document.createElement('section'); hub.className = 'fs98-hub'; view.prepend(hub); }
+  if (!hub) { hub = document.createElement('section'); hub.className = 'fs98-hub'; }
+  const studio = view.querySelector(':scope > .view > .fs-studio');
+  if (studio && studio.nextElementSibling !== hub) studio.after(hub);
+  else if (!hub.isConnected) view.prepend(hub);
   hub.setAttribute('aria-label', t.hubTitle);
   hub.classList.toggle('fs100-welcome', welcome);
   document.documentElement.toggleAttribute('data-fs104-returning', records.size > 0);   // 104: Home opens on their own foods (see daily-v98.css)
@@ -1003,6 +1007,7 @@ function sync() {
   const r = routeInfo(), where = `${r.page}:${r.code}:${r.to || ''}`;
   if (where !== lastWhere) { lastWhere = where; impactWatch?.disconnect(); impactWatch = null; picker = null; trustRetry = 0; closeModal(); }   // the amounts row and the compare dialog belong to one page: leaving it closes them
   if (r.page === 'scan') {
+    enhanceStudioScanner(view);
     // Do not parse history, enumerate label storage, check prices or render
     // overlays while the camera is decoding frames. Pinned products stay saved.
     lastKey = where;
@@ -1010,6 +1015,11 @@ function sync() {
     view.querySelectorAll('.fs98-hub, .fs98-trust').forEach(n => n.remove());
     maybeWarmReport();
     return;
+  }
+  if (r.page === 'home') {
+    // The lazy home renderer owns the first paint. Enhance it only once ready.
+    if (!view.querySelector(':scope > .view > .page.home')) return;
+    mountStudioHome(view);
   }
   const currentLabels = refreshImpactContext(view);
   if (r.page === 'compare') ensureCompareImpact(view, r);
@@ -1031,7 +1041,19 @@ function schedule() { if (!timer) timer = setTimeout(() => { timer = 0; sync(); 
 const ours = n => { const e = n?.nodeType === 1 ? n : n?.parentElement; return !!e?.closest?.('.fs98-hub, .fs98-trust, .fs98-tray, .fs98-modal, .fs100-add, .fsi-slot, .fsi-panel, .fsi-open'); };
 function start() {
   const host = document.getElementById('app');
-  if (host) new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) schedule(); }).observe(host, { childList: true, subtree: true });
+  const enhanceReadyRoute = () => {
+    const view = document.getElementById('view'), page = routeInfo().page;
+    if (!view) return;
+    if (page === 'home') mountStudioHome(view);
+    if (page === 'scan') enhanceStudioScanner(view);
+  };
+  if (host) new MutationObserver(muts => {
+    // At native route paint, move the ready home controls before the next
+    // frame rather than displaying two consecutive home arrangements.
+    if (muts.some(m => m.target === host || m.target.id === 'view' || m.target.matches?.('#view > .view'))) enhanceReadyRoute();
+    if (muts.some(m => !ours(m.target))) schedule();
+  }).observe(host, { childList: true, subtree: true });
+  enhanceReadyRoute();
   addEventListener('hashchange', schedule); addEventListener('popstate', schedule); addEventListener('storage', schedule); addEventListener('fs:language', schedule);
   document.addEventListener('playing', e => { if(e.target?.id === 'cam') maybeWarmReport(); }, true);
   document.addEventListener('focusin', e => { if(e.target?.id === 'digits') maybeWarmReport(); });

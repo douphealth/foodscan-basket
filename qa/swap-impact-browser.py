@@ -21,6 +21,12 @@ class Static(SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # The app can cancel an in-flight static load during navigation.
+
 
 def drink(code, name, sugars, salt):
     return {
@@ -234,6 +240,103 @@ def product_extension(browser, url):
     context.close()
 
 
+
+def label_studio(browser, url):
+    """The actual native navigation, validation, photo picker and saved visit stay wired."""
+    for width in (320, 390, 1200):
+        ctx = browser.new_context(viewport={"width": width, "height": 850},
+                                  locale="en-GB", service_workers="block", reduced_motion="reduce")
+        ctx.route("**/*", intercept)
+        page = ctx.new_page()
+        issues = []
+        page.on("pageerror", lambda err: issues.append(str(err)))
+        page.goto(url)
+        title = page.get_by_role("heading", name="Know what’s in your basket.", exact=True)
+        expect(title).to_be_visible()
+        expect(page.locator(".fs-studio + .fs98-hub")).to_be_visible()
+        expect(page.locator(".fs-studio .tryrow a")).to_have_count(4)
+        expect(page.locator(".fs-studio .fs-studio__workspace")).to_have_attribute("href", "#/choices")
+        assert page.locator(".fs-studio img").evaluate("img => img.complete && img.naturalWidth === 560")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        scan = page.locator(".fs-studio [data-act='go-scan']")
+        bounds = scan.bounding_box()
+        assert bounds["height"] >= 44 and bounds["y"] < 570, bounds
+        present_nav = page.locator("#app > .dock a:visible" if width < 900 else "#app > .top nav a:visible")
+        assert present_nav.count() == 6, present_nav.count()
+
+        sample = page.locator(".fs-studio-example")
+        if sample.locator(".stg-phone--standalone").count():
+            expect(sample.get_by_role("heading", name="Try it with a real product", exact=True)).to_be_visible()
+            expect(sample.get_by_role("button", name="Open the barcode scanner", exact=True)).to_be_visible()
+        else:
+            expect(sample.get_by_role("heading", name="Try a sample scan", exact=True)).to_be_visible()
+            shutter = sample.get_by_role("button", name="Scan a barcode", exact=True)
+            shutter.click(timeout=5000)
+            expect(sample).to_have_attribute("data-step", "2")
+            sample.get_by_role("button", name="Find a better choice", exact=True).click(timeout=5000)
+            expect(sample).to_have_attribute("data-step", "3")
+
+        field = page.locator(".fs-studio #finder #q")
+        field.focus()
+        assert field.evaluate("e => e.matches(':focus-visible')")
+        field.fill(A)
+        field.press("Enter")
+        expect(page.get_by_role("heading", name="Example Cola Classic", exact=True)).to_be_visible()
+        page.get_by_role("link", name="Home", exact=True).filter(visible=True).click()
+        expect(title).to_be_visible()
+        expect(page.locator(".fs-studio + .fs98-hub")).to_be_visible()
+
+        scan.click()
+        expect(page.locator(".scan.no-camera")).to_be_visible()
+        photo = page.locator(".scan #photo")
+        expect(photo).not_to_have_attribute("hidden", "")
+        photo.focus()
+        expect(photo).to_be_focused()
+        with page.expect_file_chooser(timeout=3000):
+            page.keyboard.press("Space")
+        page.get_by_role("link", name="Search by name", exact=True).click()
+        expect(page.get_by_role("heading", name="Search", exact=True)).to_be_visible()
+        page.locator("#q").fill(A)
+        page.locator("#q").press("Enter")
+        expect(page.get_by_role("heading", name="Example Cola Classic", exact=True)).to_be_visible()
+        assert not issues, issues
+        ctx.close()
+    print("PASS: Label Studio at 320/390/1200, native scan, search, sample, and keyboard photo picker")
+
+
+def retry_in_report(browser, url):
+    """A temporary network failure must not turn a product widget into the standalone mode."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block", locale="en-GB")
+    fail = True
+
+    def flaky(route):
+        nonlocal fail
+        if urlparse(route.request.url).path == f"/api/product/{B}" and fail:
+            fail = False
+            return route.fulfill(status=503, json={"status": 0})
+        return intercept(route)
+
+    context.route("**/*", flaky)
+    page = context.new_page()
+    page.goto(f"{url}#/s/")
+    expect(page.get_by_role("heading", name="Search", exact=True)).to_be_visible()
+    page.evaluate("""async ([baseCode,swapCode])=>{
+        const {mountImpact}=await import('/swap-impact-ui-v1.mjs');
+        const panel=document.createElement('section');
+        panel.id='retry-sample';document.querySelector('#view > .view > .page').append(panel);
+        await mountImpact(panel,{baseCode,swapCode,local:()=>null,placement:'product'});
+    }""", [A, B])
+    panel = page.locator("#retry-sample")
+    expect(panel).to_have_class("fsi-inline")
+    panel.locator("button.fsi-confirm").press("Enter")
+    expect(panel.locator(".fsi-chart")).to_be_visible()
+    expect(panel.locator(".fsi-early-caution")).to_contain_text("allergens")
+    expect(panel.get_by_role("link", name="Open full comparison", exact=True)).to_have_count(1)
+    assert not fail
+    context.close()
+    print("PASS: comparison retry preserves inline formatting, caution, and full comparison link")
+
+
 if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), Static) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
@@ -242,6 +345,8 @@ if __name__ == "__main__":
             url = f"http://127.0.0.1:{server.server_port}/"
             run(chromium, url)
             product_extension(chromium, url)
+            label_studio(chromium, url)
+            retry_in_report(chromium, url)
         finally:
             chromium.close()
             server.shutdown()

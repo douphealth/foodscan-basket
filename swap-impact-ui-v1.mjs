@@ -620,7 +620,7 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,plac
  }catch{
   if(!panel.isConnected)return;
   const retry=makeButton(t.retry,'fsi-confirm');
-  retry.addEventListener('click',()=>mountImpact(panel,{baseCode,swapCode,local,localPeers,language}),{once:true});
+  retry.addEventListener('click',()=>mountImpact(panel,{baseCode,swapCode,local,localPeers,placement,language}),{once:true});
   panel.replaceChildren(...(inline?[el('h3','fsi-title',w.title)]:[]),el('p','fsi-status',w.offline),retry);
  }
 }
