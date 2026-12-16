@@ -1,5 +1,5 @@
 /* Lazy product swap simulator. Uses existing sources; never changes grades or allergy decisions. */
-import {METRICS,basisOK,reportedOK,nutritionEvidence,impactPeriods,confirmImpactBasis} from './swap-impact-core-v1.mjs';
+import {METRICS,basisOK,reportedOK,nutritionEvidence,impactPeriods,confirmImpactBasis,projectionScale} from './swap-impact-core-v1.mjs';
 import {SUGAR_SOURCE,sugarScale} from './daily-v98-core.mjs';
 import {parseProduct,dataQuality,validBarcode,ns23Kinds,photoSet} from './assets/domain-v111.mjs';
 import {compatibleFoods,discoveryFamily,sourceEvidenceIssues} from './assets/comparison-guards-v111.mjs';
@@ -143,29 +143,18 @@ const V={
 const words={
  en:{
   title:'What changes if you switch?',
-  intro:'Compare the same amount of each product. Adjust the example to your routine.',
   sugar:'Total sugars',
-  low:'Low',
-  medium:'Medium',
-  high:'High',
-  ref:'UK sugar guide',
   per:'per',
   scale:'Only the per-100 thresholds are shown, not the full pack rating. A large labelled portion can also count as high.',
   total:'Total sugars include naturally occurring sugars. Added and free sugars cannot be inferred.',
   missingSugar:'Check both labels. No sugar projection is possible from these records.',
   trajectory:'Projected totals by day',
-  day:'Daily avg.',
-  week:'7 days',
-  month:'30 days',
-  one:'Each time',
   less:'less',
   more:'more',
   same:'No change',
   choose:'Explore a nutrient',
   periods:'Choose a time period for the graph',
   pattern:'Daily average = one swap × times per week ÷ 7. A month is 30 average days, not a calendar forecast.',
-  gains:'Potential benefits',
-  costs:'Trade-offs',
   neutral:'Other changes',
   sameList:'Unchanged',
   switch:'Reverse products',
@@ -173,42 +162,25 @@ const words={
   peers:'Similar foods, not these products',
   peerText:'Missing values stay out of the graph. For context only, compare the median and middle 80% of similar records per 100',
   saved:'Saved copy. The latest source could not be checked. Verify the package before relying on these figures.',
-  sameQuantity:'Equal portions',
-  dayNote:'Daily figure averaged over the week.',
   notRated:'No sugar band: check the label and food type.',
   labelDate:'Your entry',
-  example:'Example: once daily. Edit both fields above.',
-  serving:'Serving from the current product. Frequency is editable.',
   source:'Open Food Facts',
-  changed:'Your amounts',
-  method:'How to read this graph',
   offline:'Both product records are needed. Reconnect or open each product first.',
  },
  el:{
   title:'Τι αλλάζει αν το αντικαταστήσεις;',
-  intro:'Σύγκρινε ίσες ποσότητες. Άλλαξε το παράδειγμα ανάλογα με τις συνήθειές σου.',
   sugar:'Συνολικά σάκχαρα',
-  low:'Χαμηλά',
-  medium:'Μέτρια',
-  high:'Υψηλά',
-  ref:'Οδηγός Ην. Βασιλείου',
   per:'ανά',
   scale:'Δείχνουμε μόνο τα όρια ανά 100, όχι την πλήρη ένδειξη συσκευασίας. Μια μεγάλη αναγραφόμενη μερίδα επίσης μπορεί να χαρακτηριστεί υψηλή.',
   total:'Τα συνολικά σάκχαρα περιλαμβάνουν και τα φυσικά. Δεν δείχνουν πόσα είναι πρόσθετα ή ελεύθερα.',
   missingSugar:'Έλεγξε τις δύο ετικέτες. Τα στοιχεία δεν αρκούν για προβολή σακχάρων.',
   trajectory:'Προβαλλόμενα σύνολα ανά ημέρα',
-  day:'Μ.Ο. ημέρας',
-  week:'7 ημέρες',
-  month:'30 ημέρες',
-  one:'Ανά φορά',
   less:'λιγότερο',
   more:'περισσότερο',
   same:'Καμία αλλαγή',
-  choose:'Θρεπτικό στοιχείο',
+  choose:'Διάλεξε θρεπτικό στοιχείο',
   periods:'Διάλεξε περίοδο για το γράφημα',
   pattern:'Μέσος όρος ημέρας = μία αλλαγή × φορές την εβδομάδα ÷ 7. Ο μήνας είναι 30 μέσες ημέρες.',
-  gains:'Πιθανά οφέλη',
-  costs:'Σημεία προσοχής',
   neutral:'Άλλες αλλαγές',
   sameList:'Αμετάβλητα',
   switch:'Αντιστροφή προϊόντων',
@@ -216,70 +188,144 @@ const words={
   peers:'Παρόμοια τρόφιμα, όχι τα ίδια προϊόντα',
   peerText:'Οι άγνωστες τιμές μένουν εκτός γραφήματος. Ενδεικτικά μόνο: διάμεσος και κεντρικό 80% παρόμοιων προϊόντων ανά 100',
   saved:'Αποθηκευμένη εγγραφή. Η πηγή δεν ανανεώθηκε. Έλεγξε τη συσκευασία πριν βασιστείς στα στοιχεία.',
-  sameQuantity:'Ίσες ποσότητες',
-  dayNote:'Ο ημερήσιος μέσος όρος αφορά όλη την εβδομάδα.',
   notRated:'Χωρίς ένδειξη: έλεγξε την ετικέτα και την κατηγορία.',
   labelDate:'Καταχώριση',
-  example:'Παράδειγμα: κάθε μέρα. Άλλαξε και τα δύο πεδία.',
-  serving:'Μερίδα από το τρέχον προϊόν. Άλλαξε τη συχνότητα.',
   source:'Open Food Facts',
-  changed:'Οι ποσότητές σου',
-  method:'Πώς διαβάζεται το γράφημα',
  }
 };
-// The projection is a constant weekly pattern, not a series of measured days.
-// Keep a fixed 0–30 day axis when the selected point moves; use a single y scale.
-function projectionChart(entry,period,unit,fmt,v,w) {
+const Studio={
+ en:{
+  mark:'The swap lab', intro:'See the difference at the amount you actually eat or drink.',
+  summary:'Projected change', underDay:'on an average day', underWeek:'over 7 days', underMonth:'over 30 days',
+  day:'Avg. day', week:'7 days', month:'30 days', portion:'Make it your portion', example:'Example pattern', your:'Your pattern',
+  each:'each time', times:n=>n===1?'once a week':n+' times a week',
+  dayNote:'Daily average includes days without a swap. The lines spread your weekly pattern evenly over time.',
+  metric:'Nutrient', none:'No change', zeroTotals:'Both totals are zero', sameTotals:'The lines overlap',
+  axisValue:'Projected total', axisTime:'Days', outcome:'What you gain and give up',
+  sugarHeading:'From the label', scaleLabel:'UK reference',
+  low:'Low', medium:'Medium', high:'High', moreDetails:'Other nutrients & missing values',
+  advantage:'What you gain', tradeoff:'What to weigh', noBenefit:'No measured benefit for these nutrient goals.',
+  noTradeoff:'No downside for the nutrient goals shown. Other changes are listed below.',
+  context:{
+   sugars:['Useful if you’re cutting back on total sugar.','Gives you more total sugar at the same portion.'],
+   salt:['Useful if you’re watching salt.','Worth checking if you limit salt.'],
+   saturatedFat:['Useful if you want less saturated fat.','Worth checking if you limit saturated fat.'],
+   protein:['Useful if more protein is one of your priorities.','Gives you less protein at the same portion.'],
+   fiber:['Useful if more fibre is one of your priorities.','Gives you less fibre at the same portion.'],
+  },
+  relative:(n,dir)=>n+'% '+dir+' than current',
+  noMetric:'Not enough label data for a projection. Try another nutrient or check both packs.',
+  bandsChange:'UK per-100 sugar levels', notAvailable:'Not reported', method:'How this was calculated',
+  eachResult:(amount,diff)=>'At '+amount+': '+diff+' per swap.',
+ },
+ el:{
+  mark:'Εργαστήριο σύγκρισης', intro:'Δες τη διαφορά στην ποσότητα που όντως καταναλώνεις.',
+  summary:'Εκτιμώμενη αλλαγή', underDay:'κατά μέσο όρο ανά ημέρα', underWeek:'σε 7 ημέρες', underMonth:'σε 30 ημέρες',
+  day:'Μ.Ο. ημέρας', week:'7 ημέρες', month:'30 ημέρες', portion:'Η ποσότητά σου', example:'Ενδεικτική χρήση', your:'Η χρήση σου',
+  each:'ανά φορά', times:n=>n===1?'μία φορά την εβδομάδα':n+' φορές την εβδομάδα',
+  dayNote:'Ο ημερήσιος μέσος όρος περιλαμβάνει τις ημέρες χωρίς αλλαγή. Οι γραμμές μοιράζουν τη χρήση ομοιόμορφα.',
+  metric:'Στοιχείο', none:'Καμία αλλαγή', zeroTotals:'Και τα δύο σύνολα είναι μηδέν', sameTotals:'Οι γραμμές συμπίπτουν',
+  axisValue:'Εκτιμώμενο σύνολο', axisTime:'Ημέρες', outcome:'Τι κερδίζεις και τι χάνεις',
+  sugarHeading:'Από την ετικέτα', scaleLabel:'Αναφορά ΗΒ',
+  low:'Χαμηλά', medium:'Μέτρια', high:'Υψηλά', moreDetails:'Άλλα θρεπτικά στοιχεία και ελλείψεις',
+  advantage:'Τι κερδίζεις', tradeoff:'Τι να προσέξεις', noBenefit:'Δεν προκύπτει όφελος για αυτούς τους στόχους.',
+  noTradeoff:'Δεν φαίνεται επιβάρυνση στα διαθέσιμα στοιχεία. Έλεγξε τι λείπει παρακάτω.',
+  context:{
+   sugars:['Χρήσιμο αν θέλεις λιγότερα συνολικά σάκχαρα.','Δίνει περισσότερα συνολικά σάκχαρα στην ίδια ποσότητα.'],
+   salt:['Χρήσιμο αν προσέχεις το αλάτι.','Αξίζει έλεγχο αν περιορίζεις το αλάτι.'],
+   saturatedFat:['Χρήσιμο αν θέλεις λιγότερα κορεσμένα λιπαρά.','Αξίζει έλεγχο αν περιορίζεις τα κορεσμένα.'],
+   protein:['Χρήσιμο αν θέλεις περισσότερη πρωτεΐνη.','Δίνει λιγότερη πρωτεΐνη στην ίδια ποσότητα.'],
+   fiber:['Χρήσιμο αν θέλεις περισσότερες φυτικές ίνες.','Δίνει λιγότερες φυτικές ίνες στην ίδια ποσότητα.'],
+  },
+  relative:(n,dir)=>n+'% '+dir+' από το τρέχον',
+  noMetric:'Δεν επαρκούν τα στοιχεία. Διάλεξε άλλο θρεπτικό στοιχείο ή έλεγξε τις συσκευασίες.',
+  bandsChange:'Επίπεδα σακχάρων ΗΒ ανά 100', notAvailable:'Δεν αναφέρεται', method:'Πώς υπολογίζεται',
+  eachResult:(amount,diff)=>'Στα '+amount+': '+diff+' ανά αλλαγή.',
+ },
+};
+
+// The text values are the accessible rendering. The SVG adds a visual comparison
+// on a fixed zero-based axis, so changing period cannot rescale the apparent gap.
+function projectionChart(entry,period,unit,fmt,axisNumber,v,w) {
  const svg=(tag,attrs)=>{
   const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [key,value] of Object.entries(attrs))n.setAttribute(key,String(value));
   return n;
  };
  const row=entry.month, selected=entry[period], at={day:1,week:7,month:30}[period];
- const top=Math.max(row.a.value,row.b.value);
+ const total=ev=>ev.value*row.factor;
+ const maximum=Math.max(total(row.a),total(row.b)), {top,ticks}=projectionScale(maximum);
  const X=day=>8+day*10;
- const Y=(value,day)=>112-(top?99*value/top*day/30:0);
- const current='#c2d7d0', alternative='var(--fsi-accent)';
- const plot=svg('svg',{viewBox:'0 0 316 120',preserveAspectRatio:'none','aria-hidden':'true',focusable:'false'});
- for(const y of [13,46,79,112])plot.append(svg('line',{x1:8,x2:308,y1:y,y2:y,stroke:'#739987',opacity:.28,'stroke-dasharray':'2 4'}));
- for(const day of [0,7,14,21,30])plot.append(svg('line',{x1:X(day),x2:X(day),y1:8,y2:112,stroke:'#739987',opacity:.24}));
- const points=[row.a.value,row.b.value];
- const gap='8,112 308,'+Y(points[0],30)+' 308,'+Y(points[1],30);
- plot.append(svg('polygon',{points:gap,fill:alternative,opacity:.13}));
- if(at<30)plot.append(svg('rect',{x:X(at),y:4,width:X(30)-X(at),height:112,fill:'#14382d',opacity:.33}));
- plot.append(svg('line',{x1:X(at),x2:X(at),y1:4,y2:114,stroke:alternative,opacity:.7,'stroke-dasharray':'2 3'}));
- for(const [i,value] of points.entries()){
-  const color=i?alternative:current;
+ const Y=(value,day)=>117-104*value/top*day/30;
+ const current='var(--fsi-plot-current)', alternate='var(--fsi-plot-alternate)';
+ const plot=svg('svg',{viewBox:'0 0 316 126',preserveAspectRatio:'none','aria-hidden':'true',focusable:'false'});
+ for(const value of ticks){
+  const y=Y(value,30);
+  plot.append(svg('line',{x1:8,x2:308,y1:y,y2:y,stroke:'var(--fsi-plot-grid)','stroke-width':value===0?1.2:.9,'vector-effect':'non-scaling-stroke'}));
+ }
+ for(const day of [0,7,14,21,30])plot.append(svg('line',{x1:X(day),x2:X(day),y1:13,y2:117,stroke:'var(--fsi-plot-grid)','stroke-dasharray':'2 4'}));
+ const values=[total(row.a),total(row.b)], matching=values[0]===values[1];
+ if(!matching)plot.append(svg('polygon',{
+  points:'8,117 308,'+Y(values[0],30)+' 308,'+Y(values[1],30),fill:'var(--fsi-plot-fill)'
+ }));
+ const marker=X(at);
+ plot.append(svg('line',{x1:marker,x2:marker,y1:8,y2:119,stroke:'var(--fsi-plot-marker)','stroke-dasharray':'3 3','vector-effect':'non-scaling-stroke'}));
+ for(const [i,value] of values.entries()){
+  const color=i?alternate:current, dashed=i===0||matching&&i===1;
   const line=svg('line',{x1:X(0),x2:X(30),y1:Y(value,0),y2:Y(value,30),stroke:color,
-   'vector-effect':'non-scaling-stroke','stroke-linecap':'round','stroke-width':i?3:2.5});
-  if(!i)line.setAttribute('stroke-dasharray','5 6');
+   'vector-effect':'non-scaling-stroke','stroke-linecap':'round','stroke-width':i?2.5:matching?3:2.2});
+  if(dashed&&!matching)line.setAttribute('stroke-dasharray','5 5');
+  if(matching&&i===1)line.setAttribute('stroke-dasharray','2 7');
   plot.append(line);
-  for(const day of [1,7,30]){
-   const x=X(day),y=Y(value,day),active=at===day;
-   const r=active?4:2.5;
-   plot.append(svg('circle',{cx:x,cy:y,r,fill:active?color:'#15382d',stroke:active?'#15382d':color,'stroke-width':1.7}));
+  for(const d of [1,7,30]){
+   const x=X(d),y=Y(value,d),active=at===d;
+   if(active){
+    plot.append(svg('ellipse',{cx:x,cy:y,rx:5.5,ry:4.7,fill:'var(--fsi-plot-paper)',stroke:color,'stroke-width':1.5,'vector-effect':'non-scaling-stroke'}));
+   }else if(!matching||i===0){
+    plot.append(svg('ellipse',{cx:x,cy:y,rx:2.2,ry:2,fill:color}));
+   }
   }
  }
- const caption=el('div','fsi-axis');
+ const xTicks=el('div','fsi-axis fsi-x-axis'), yTicks=el('div','fsi-axis fsi-y-axis');
+ xTicks.setAttribute('aria-hidden','true');yTicks.setAttribute('aria-hidden','true');
  for(const day of [0,7,14,21,30]){
-  const tick=el('span','',String(day));tick.style.left=X(day)/316*100+'%';caption.append(tick);
+  const tick=el('span',at===day?'fsi-axis-active':'',String(day));
+  tick.style.left=X(day)/316*100+'%';xTicks.append(tick);
  }
- caption.setAttribute('aria-hidden','true');
+ for(const value of ticks){
+  const tick=el('span','',axisNumber(value));
+  tick.style.top=Y(value,30)/126*100+'%';yTicks.append(tick);
+ }
  const chart=el('div','fsi-chart');
  chart.setAttribute('role','img');
  const totals=r=>[v.before+' '+fmt(r.a.value*r.factor)+' '+unit,v.after+' '+fmt(r.b.value*r.factor)+' '+unit].join(', ');
- chart.setAttribute('aria-label',w.trajectory+'. '+['day','week','month'].map(key=>w[key]+': '+totals(entry[key])).join('. '));
+ chart.setAttribute('aria-label',w.trajectory+' ('+unit+'). '+['day','week','month'].map(key=>w[key]+': '+totals(entry[key])).join('. '));
  const legend=el('div','fsi-legend');
  for(const [side,ev] of [[v.before,selected.a],[v.after,selected.b]]){
   legend.append(add(el('div','fsi-legend-row'),el('span','',side),el('strong','',fmt(ev.value*selected.factor)+' '+unit)));
  }
- return add(chart,legend,plot,caption,el('small','fsi-chart-note',w.trajectory+' · '+unit));
+ const canvas=add(el('div','fsi-canvas'),yTicks,plot,xTicks);
+ if(matching)canvas.append(el('span','fsi-overlap',maximum===0?w.zeroTotals:w.sameTotals));
+ const axis=add(el('div','fsi-chart-caption'),el('span','',w.axisValue+' ('+unit+')'),el('span','',w.axisTime));
+ return add(chart,legend,axis,canvas);
 }
 
+function labSymbol(){
+ const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ icon.setAttribute('class','fsi-head-symbol');icon.setAttribute('viewBox','0 0 32 32');icon.setAttribute('aria-hidden','true');
+ for(const [d,stroke] of [['M3 4v24h26','1.4'],['M6 22 13 14 19 17 26 6m-5 0h5v5','2.1'],['M6 22 13 23 19 21 27 19','1.5']]){
+  const n=document.createElementNS('http://www.w3.org/2000/svg','path');
+  n.setAttribute('d',d);n.setAttribute('fill','none');n.setAttribute('stroke','currentColor');
+  n.setAttribute('stroke-width',stroke);n.setAttribute('stroke-linecap','round');n.setAttribute('stroke-linejoin','round');icon.append(n);
+ }
+ return icon;
+}
 export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,language='en'}){
- const greek=language==='el', t=greek?G:E, v=V[greek?'el':'en'], w=words[greek?'el':'en'], locale=greek?'el-GR':'en-GB';
+ const greek=language==='el', t=greek?G:E, v=V[greek?'el':'en'], w=words[greek?'el':'en'], u=Studio[greek?'el':'en'], locale=greek?'el-GR':'en-GB';
  const numbers=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
  const labelNumbers=new Intl.NumberFormat(locale,{maximumFractionDigits:5});
+ const axisFormat=new Intl.NumberFormat(locale,{maximumSignificantDigits:3,notation:'compact'});
+ const axisNumber=n=>axisFormat.format(n);
  const dates=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
  const fmt=n=>n>0&&n<.01?'<'+numbers.format(.01):numbers.format(n);
  const date=d=>Number.isFinite(d)&&d>0&&d<=Date.now()+86400000?dates.format(d):t.unknown;
@@ -293,14 +339,15 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
  const diff=row=>row.delta===0?w.same:fmt(Math.abs(row.delta))+' '+unitOf(row.key)+' '+(row.delta<0?w.less:w.more);
  panel.replaceChildren();panel.setAttribute('aria-label',w.title);
  const status=el('p','fsi-status',t.loading);status.setAttribute('role','status');panel.append(status);
- let rawA,rawB,a,b,amount,frequency=7,selected='sugars',period='month';
+ let rawA,rawB,a,b,amount,frequency=7,selected='sugars',period='week',edited=false;
  try{
   [rawA,rawB]=await Promise.all([getProduct(baseCode,local),getProduct(swapCode,local)]);
   if(!status.isConnected)return;
   if(!rawA||!rawB||gtin(rawA.barcode)!==gtin(baseCode)||gtin(rawB.barcode)!==gtin(swapCode))throw Error('missing');
   a=rawA;b=rawB;
   const header=()=>{
-   const head=add(el('header','fsi-head'),el('span','fsi-eyebrow','FOODSCAN / SWAP IMPACT'),el('h3','fsi-title',w.title),el('p','fsi-sub',w.intro));
+   const title=add(el('div',''),el('span','fsi-eyebrow',u.mark),el('h3','fsi-title',w.title),el('p','fsi-sub',u.intro));
+   const head=add(el('header','fsi-head'),add(el('div','fsi-headline'),title,labSymbol()));
    const product=(p,label)=>{
     const box=el('div','fsi-product');const image=photoSet(p.image).src;
     if(image){
@@ -310,9 +357,9 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
     const info=add(el('div','fsi-product-text'),el('small','fsi-kicker',label),el('strong','fsi-name',p.name||p.barcode));
     if(p.provenance!=='local'&&!p.labelOnly){
      info.append(external(w.source,'https://world.openfoodfacts.org/product/'+encodeURIComponent(p.barcode)));
-     info.append(el('small','fsi-source',t.updated+': '+date(p.sourceModified||p.catalogueSnapshot?.exportedAt)));
+     info.append(el('small','fsi-source fsi-source-time',t.updated+': '+date(p.sourceModified||p.catalogueSnapshot?.exportedAt)));
     }
-    if(p.provenance==='local'||p.labelPhoto)info.append(el('small','fsi-source',w.labelDate+': '+date(p.labelAt||p.fetchedAt)));
+    if(p.provenance==='local'||p.labelPhoto)info.append(el('small','fsi-source fsi-source-time',w.labelDate+': '+date(p.labelAt||p.fetchedAt)));
     if(p.impactBasisConfirmed)info.append(el('small','fsi-source',v.verified));
     return add(box,info);
    };
@@ -364,26 +411,25 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
    const sourceServing=a.servingUnit===a.basis&&Number.isFinite(a.servingAmount)&&a.servingAmount>=1&&a.servingAmount<=1000;
    if(amount===undefined)amount=sourceServing?a.servingAmount:100;
    const left=nutritionEvidence(a), right=nutritionEvidence(b);
-   const sugarCard=el('section','fsi-sugars');
-   const bands=[a,b].map(p=>sugarScale(p,ns23Kinds(p)));
-   const band=bands[0]||bands[1];
-   const sugarHeader=add(el('div','fsi-sugar-top'),el('strong','',w.sugar+' / 100 '+a.basis),external(w.ref,SUGAR_SOURCE));
-   sugarCard.append(sugarHeader);
+   const lab=el('div','fsi-side'), sugarCard=el('section','fsi-sugars');
+   const bands=[a,b].map(p=>sugarScale(p,ns23Kinds(p))), band=bands[0]||bands[1];
+   const sugarTitle=add(el('div','fsi-sugar-top'),el('span','fsi-section-label',u.sugarHeading),
+                             external(u.scaleLabel,SUGAR_SOURCE));
+   sugarCard.append(sugarTitle,el('h4','fsi-sugar-title',w.sugar+' / 100 '+a.basis));
    const pair=el('div','fsi-sugar-pair');
    for(const [i,ev] of [left.sugars,right.sugars].entries()){
     const level=bands[i]?.level;
     const label=el('div','fsi-band');
-    label.append(el('span','',i?v.after:v.before),el('strong','',ev?labelNumbers.format(ev.value)+' g':t.missing));
-    if(level)label.append(el('span','fsi-level fsi-level-'+level,w[level]));
+    label.append(el('span','fsi-band-side',i?v.after:v.before),el('strong','',ev?labelNumbers.format(ev.value)+' g':u.notAvailable));
+    if(level)label.append(el('span','fsi-level fsi-level-'+level,u[level]));
     pair.append(label);
    }
    sugarCard.append(pair);
-   if(band)sugarCard.append(el('p','fsi-note',w.low+' ≤ '+fmt(band.low)+' g · '+w.high+' > '+fmt(band.high)+' g '+w.per+' 100 '+a.basis));
+   if(band)sugarCard.append(el('p','fsi-note',u.low+' ≤ '+fmt(band.low)+' g · '+u.high+' > '+fmt(band.high)+' g '+w.per+' 100 '+a.basis));
    if(!left.sugars||!right.sugars)sugarCard.append(el('p','fsi-note',w.missingSugar));
    else if(!bands.every(Boolean))sugarCard.append(el('p','fsi-note',w.notRated));
    sugarCard.append(el('p','fsi-note',w.total));
-   const controls=el('div','fsi-controls'), results=el('div','fsi-results');
-   const assumption=el('p','fsi-assumption',sourceServing&&amount===a.servingAmount?w.serving:w.example);
+   const controls=el('div','fsi-controls'), assumption=el('p','fsi-assumption');
    const field=(label,initial,min,max,unit,presets,onChange)=>{
     const wrap=el('div','fsi-control'), labelNode=el('label','fsi-control-label',label);
     const input=el('input','fsi-input');input.type='number';input.inputMode=unit?'decimal':'numeric';
@@ -393,79 +439,124 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
     function update(){
      for(const chip of chips.children)chip.setAttribute('aria-pressed',String(Number(chip.dataset.value)===input.valueAsNumber));
      input.setAttribute('aria-invalid',String(!input.value||!input.validity.valid));
-     onChange(input.valueAsNumber);assumption.textContent=w.changed;draw();
+     edited=true;onChange(input.valueAsNumber);draw();
     }
     for(const n of presets){
      const button=makeButton(String(n));button.dataset.value=String(n);button.setAttribute('aria-pressed',String(n===initial));
-     button.setAttribute('aria-label',label+': '+n+' '+unit);
+     button.setAttribute('aria-label',label+': '+n+(unit?' '+unit:''));
      button.addEventListener('click',()=>{input.value=String(n);update();});chips.append(button);
     }
     wrap.append(chips);input.addEventListener('input',update);return wrap;
    };
    controls.append(field(v.amount,amount,1,1000,a.basis,a.basis==='ml'?[250,330,500]:[30,50,100],n=>amount=n),
                    field(v.frequency,frequency,1,21,'',[1,3,7],n=>frequency=n));
-   const choose=el('select','fsi-choose');
+   const portionCard=add(el('div','fsi-portion'),el('h4','',u.portion),controls);
+   const choose=el('select','fsi-choose');choose.setAttribute('aria-label',w.choose);
    for(const [key] of METRICS){
-    if(!left[key]||!right[key])continue;
+    // Leave total sugar selectable when unknown instead of replacing it with
+    // another nutrient or treating a blank label value as zero.
+    if(key!=='sugars'&&(!left[key]||!right[key]))continue;
     const option=el('option','',metricName(key));option.value=key;choose.append(option);
    }
-   choose.value=selected;if(!choose.value&&choose.options.length)choose.selectedIndex=0;
+   choose.value=selected;if(!choose.value)choose.selectedIndex=0;
    selected=choose.value;choose.addEventListener('change',()=>{selected=choose.value;draw();});
    const graph=el('section','fsi-graph');
-   const graphTitle=add(el('label','fsi-graph-title'),el('span','',w.choose),choose);
+   const graphTitle=add(el('label','fsi-graph-title'),el('span','',u.metric),choose);
+   const head=add(el('div','fsi-chart-head'),el('span','fsi-section-label',u.summary),graphTitle);
    const live=el('div','fsi-live');live.setAttribute('role','status');live.setAttribute('aria-atomic','true');
    const periods=el('div','fsi-periods');periods.setAttribute('role','group');periods.setAttribute('aria-label',w.periods);
    for(const horizon of ['day','week','month']){
     const button=makeButton('','fsi-period');button.dataset.horizon=horizon;
-    button.append(el('span','fsi-period-label',w[horizon]),el('strong','fsi-delta'),el('span','fsi-dir'));
+    button.append(el('span','fsi-period-label',u[horizon]),el('strong','fsi-delta'),el('span','fsi-dir'));
     button.addEventListener('click',()=>{period=horizon;draw();});periods.append(button);
    }
    const bars=el('div','fsi-bars'), foot=el('p','fsi-metric-foot');
-   graph.append(graphTitle,periods,live,bars,foot);
-   const tradeoffs=el('div','fsi-tradeoffs');
-   const notice=el('p','fsi-status');notice.setAttribute('role','status');
-   results.append(notice,graph,tradeoffs);
+   graph.append(head,live,assumption,periods,portionCard,bars,foot);
+   const tradeoffs=el('section','fsi-tradeoffs');
+   lab.append(tradeoffs,sugarCard);
    const details=el('details','fsi-details');
-   details.append(el('summary','',w.method),el('p','fsi-note',w.pattern),el('p','fsi-note',w.scale),el('p','fsi-note',v.goals),el('p','fsi-note',t.note));
+   const evidenceRow=el('p','fsi-evidence fsi-note');evidenceRow.hidden=true;
+   details.append(el('summary','',u.method),evidenceRow,el('p','fsi-note',w.pattern),el('p','fsi-note',w.scale),el('p','fsi-note',v.goals),el('p','fsi-note',t.note));
    if(a.impactBasisConfirmed||b.impactBasisConfirmed)details.append(resetBasis());
-   panel.append(add(el('div','fsi-workspace'),sugarCard,controls,assumption,results),details,el('p','fsi-disclaimer',t.allergy));
+   panel.append(add(el('div','fsi-workspace'),graph,lab),details,el('p','fsi-disclaimer',t.allergy));
+
+   function renderBalance(entries){
+    const cards=el('div','fsi-groups');
+    for(const tone of ['advantage','tradeoff']){
+     const items=entries.filter(item=>item.tone===tone);
+     const mark=el('span','fsi-insight-mark',!items.length?'–':tone==='advantage'?'+':'!');
+     mark.setAttribute('aria-hidden','true');
+     const label=add(el('h5','fsi-group-title'),mark,el('span','',u[tone]));
+     const card=add(el('div','fsi-group fsi-tone-'+(items.length?tone:'neutral')),label);
+     if(!items.length)card.append(el('p','fsi-insight-note',tone==='advantage'?u.noBenefit:u.noTradeoff));
+     for(const item of items){
+      const metric=add(el('div','fsi-metric'),el('span','',metricName(item.key)),el('strong','',diff(item[period])));
+      card.append(add(el('div','fsi-insight'),metric,el('p','fsi-insight-note',u.context[item.key][tone==='advantage'?0:1])));
+     }
+     cards.append(card);
+    }
+    const more=el('details','fsi-balance-more'), wasOpen=tradeoffs.querySelector('details')?.open;
+    more.open=Boolean(wasOpen);more.append(el('summary','',u.moreDetails));
+    for(const tone of ['neutral','same','missing']){
+     const items=entries.filter(item=>item.tone===tone);if(!items.length)continue;
+     const group=add(el('div','fsi-more-group'),el('strong','',tone==='missing'?v.missing:tone==='same'?w.sameList:w.neutral));
+     if(tone==='missing'||tone==='same'){
+      group.append(el('p','fsi-note',items.map(r=>metricName(r.key)).join(', ')));
+     }else for(const item of items){
+      group.append(add(el('div','fsi-metric'),el('span','',metricName(item.key)),el('strong','',diff(item[period]))));
+     }
+     more.append(group);
+    }
+    const coverage=entries.filter(item=>item.tone!=='missing').length;
+    const heading=add(el('div','fsi-overview'),el('h4','',u.outcome),el('span','',u[period]+' · '+coverage+'/'+entries.length+' '+v.coverage.toLocaleLowerCase(locale)));
+    tradeoffs.replaceChildren(heading,cards,more);
+   }
    function draw(){
     if(!profileOK(a)||!profileOK(b)){blocked(t.restricted);return;}
     const entries=impactPeriods(left,right,amount,frequency);
     const focus=entries.find(x=>x.key===selected&&x.tone!=='missing');
-    notice.hidden=!!focus;graph.hidden=!focus;tradeoffs.hidden=!focus;
-    if(!focus){notice.textContent=entries.length?v.noData:v.invalid;assumption.textContent='';return;}
+    const horizon=period==='day'?u.underDay:period==='week'?u.underWeek:u.underMonth;
+    graph.className='fsi-graph fsi-tone-'+(focus?.tone||'missing');
+    tradeoffs.hidden=!entries.some(r=>r.tone!=='missing');
+    if(!tradeoffs.hidden)renderBalance(entries);
+    assumption.replaceChildren();
+    if(entries.length)assumption.append(el('strong','',edited?u.your:u.example),document.createTextNode(' '+fmt(amount)+' '+a.basis+' '+u.each+' · '+u.times(frequency)));
+    const legendVisible=!!focus;
+    periods.hidden=!legendVisible;bars.hidden=!legendVisible;foot.hidden=!legendVisible;evidenceRow.hidden=!legendVisible;
+    if(!focus){
+     live.replaceChildren(el('div','fsi-empty',entries.length?u.noMetric:v.invalid));
+     bars.replaceChildren();return;
+    }
     const row=focus[period], unit=unitOf(selected);
-    graph.className='fsi-graph fsi-tone-'+focus.tone;
     for(const button of periods.children){
-     const horizon=button.dataset.horizon, r=focus[horizon];
-     button.setAttribute('aria-pressed',String(horizon===period));
-     button.querySelector('.fsi-delta').textContent=fmt(Math.abs(r.delta))+' '+unit;
-     button.querySelector('.fsi-dir').textContent=r.delta===0?w.same:r.delta<0?w.less:w.more;
+     const h=button.dataset.horizon, r=focus[h], dir=r.delta===0?u.none:r.delta<0?w.less:w.more;
+     button.setAttribute('aria-pressed',String(h===period));
+     button.querySelector('.fsi-delta').textContent=r.delta===0?'0 '+unit:fmt(Math.abs(r.delta))+' '+unit;
+     button.querySelector('.fsi-dir').textContent=dir;
+     button.setAttribute('aria-label',u[h]+': '+diff(r)+' · '+metricName(selected));
     }
-    const change=add(el('div','fsi-change'),el('span','',w[period]+' · '+metricName(selected)),el('strong','',diff(row)));
-    live.replaceChildren(change);
-    bars.replaceChildren(projectionChart(focus,period,unit,fmt,v,w));
-    foot.textContent=w.one+': '+diff(focus.serving)+'. '+w.dayNote;
-    const breakdown=el('div','fsi-groups');
-    for(const [tone,heading] of [['advantage',w.gains],['tradeoff',w.costs],['neutral',w.neutral],['same',w.sameList],['missing',v.missing]]){
-     const items=entries.filter(item=>item.tone===tone);if(!items.length)continue;
-     const group=add(el('section','fsi-group fsi-tone-'+tone),el('h4','fsi-group-title',heading));
-     if(tone==='missing'||tone==='same'){
-      group.append(el('p','fsi-note',items.map(r=>metricName(r.key)).join(', ')));
-     }else for(const item of items){
-      const metric=add(el('div','fsi-metric'),el('span','',metricName(item.key)),el('strong','',diff(item[period])));
-      group.append(metric);
-     }
-     breakdown.append(group);
+    const name=metricName(selected), direction=row.delta<0?w.less:w.more;
+    const title=add(el('div','fsi-change'),el('strong','',row.delta===0?u.none:fmt(Math.abs(row.delta))+' '+unit+' '+direction),
+       el('span','',name+' · '+horizon));
+    // Relative changes need a real denominator; large ratios and near-100%
+    // round trips should not replace the exact absolute delta.
+    const percent=row.a.value>0?Math.abs((row.b.value-row.a.value)/row.a.value)*100:NaN;
+    if(row.delta!==0&&percent>=1&&percent<=100){
+     const displayed=percent<100?Math.min(99,Math.round(percent)):100;
+     title.append(el('small','fsi-relative',u.relative(displayed,direction)));
     }
-    const heading=add(el('div','fsi-overview'),el('strong','',w[period]),el('span','',v.coverage+': '+choose.options.length+' / '+entries.length));
-    tradeoffs.replaceChildren(heading,breakdown);
-    assumption.textContent=(sourceServing&&amount===a.servingAmount?w.serving:(amount===100&&frequency===7?w.example:w.sameQuantity))+
-     ' '+fmt(amount)+' '+a.basis+' × '+frequency+' / '+w.week;
-    details.querySelector('.fsi-evidence')?.remove();
-    const evidenceRow=el('p','fsi-evidence fsi-note',metricName(selected)+' / 100 '+a.basis+' · '+v.before+': '+fmt(row.a.value)+' '+unit+' ('+kind(row.a)+') · '+v.after+': '+fmt(row.b.value)+' '+unit+' ('+kind(row.b)+')');
-    details.insertBefore(evidenceRow,details.children[1]);
+    live.replaceChildren(title);
+    if(selected==='sugars'&&bands.every(Boolean)&&bands[0].level!==bands[1].level){
+     const ribbon=el('div','fsi-band-ribbon');
+     ribbon.append(el('span','',u.bandsChange),
+       el('span','fsi-level fsi-level-'+bands[0].level,u[bands[0].level]),el('span','fsi-band-arrow','→'),
+       el('span','fsi-level fsi-level-'+bands[1].level,u[bands[1].level]));
+     live.append(ribbon);
+    }
+    bars.replaceChildren(projectionChart(focus,period,unit,fmt,axisNumber,v,{...w,...u}));
+    foot.replaceChildren(
+     el('strong','',u.eachResult(fmt(amount)+' '+a.basis,diff(focus.serving))),el('span','',u.dayNote));
+    evidenceRow.textContent=name+' / 100 '+a.basis+' · '+v.before+': '+labelNumbers.format(row.a.value)+' '+unit+' ('+kind(row.a)+') · '+v.after+': '+labelNumbers.format(row.b.value)+' '+unit+' ('+kind(row.b)+')';
    }
    draw();
    // Similar foods are optional context only. No background catalogue download or

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {sugarScale,mergeLabel,confirmedBasis} from '../daily-v98-core.mjs';
-import {nutritionEvidence,scenario,basisOK,confirmImpactBasis,impactTone,impactPeriods} from '../swap-impact-core-v1.mjs';
+import {nutritionEvidence,scenario,basisOK,confirmImpactBasis,impactTone,impactPeriods,projectionScale} from '../swap-impact-core-v1.mjs';
 const p=(barcode,sugars,extra={})=>({barcode,name:'Food '+barcode,brand:'Brand',basis:'g',basisSource:'label',nutrition:{sugars},...extra});
 test('recorded zero wins over estimates; missing values are never zero',()=>{
  const a=nutritionEvidence(p('12345678',0),[p('12345679',10)],()=>true);
@@ -35,7 +35,7 @@ test('integration is lazy, profile guarded, versioned and does not change grade 
  assert.match(daily,/import\('\.\/swap-impact-ui-v1\.mjs'\)/);
  assert.match(daily,/ensureImpactButtons\(view, r\.code\)/);
  assert.match(ui,/profileOK\(b\)/);assert.match(ui,/a\.basis!==b\.basis/);
- assert.match(sw,/foodscan-ui3-108\.6\.0/);
+ assert.match(sw,/foodscan-ui4-108\.6\.0/);
 });
 
 test('frontend cache and reload handshake agree without relabelling the API release',async()=>{
@@ -79,7 +79,7 @@ test('visual integration serves suggested, pinned and linked pairs, with three a
  assert.match(ui,/peers\.addEventListener\('toggle'/);assert.match(css,/\.fsi-periods\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
  assert.match(daily,/ensureCompareImpact\(view, r\)/);assert.match(daily,/loadImpact\(host, x\.barcode, y\.barcode\)/);
  assert.doesNotMatch(daily,/50 g WHO limit|LIMITS\.sugars/);
- assert.match(ui,/setAttribute\('aria-pressed',String\(horizon===period\)\)/);
+ assert.match(ui,/setAttribute\('aria-pressed',String\(h===period\)\)/);
  assert.match(ui,/setAttribute\('role','status'\)/);
  assert.match(ui,/const left=nutritionEvidence\(a\), right=nutritionEvidence\(b\)/);
 });
@@ -130,4 +130,16 @@ test('a drink label cannot acquire the missing per-gram nutrients of an older re
  assert.equal(merged.basis,'ml');assert.equal(merged.nutrition.sugars,2);
  assert.equal(nutritionEvidence(merged).sugars.kind,'label');
  assert.equal(nutritionEvidence(merged).salt,null);assert.equal(db.nutrition.salt,.7);
+});
+
+test('projection axis is zero-based, readable and fixed for the full selected nutrient series',()=>{
+ assert.deepEqual(projectionScale(771.43),{top:800,ticks:[800,600,400,200,0]});
+ assert.deepEqual(projectionScale(.83),{top:1,ticks:[1,.75,.5,.25,0]});
+ assert.deepEqual(projectionScale(0),{top:1,ticks:[0]});
+ assert.equal(projectionScale(NaN),null);
+ assert.equal(projectionScale(Infinity),null);
+ for(const max of [1e-20,.00001,.03,1,7,30,12000,900000]){
+  const scale=projectionScale(max);assert.ok(scale.top>=max);assert.equal(scale.ticks.at(-1),0);
+  assert.ok(scale.ticks.every((value,i)=>!i||scale.ticks[i-1]>value));
+ }
 });

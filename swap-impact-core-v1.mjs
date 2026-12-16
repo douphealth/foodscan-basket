@@ -72,3 +72,13 @@ export function impactPeriods(a,b,amount,frequency){
  const month=scenario(a,b,amount,frequency,'month');
  return week.map((row,i)=>({key:row.key,tone:impactTone(row),serving:serving[i],day:day[i],week:row,month:month[i]}));
 }
+
+// A stable zero-based scale with four human-readable intervals at any period.
+// The selected time marker never changes the scale of the 30-day projection.
+export function projectionScale(maximum){
+ if(!finite(maximum))return null;
+ if(maximum===0)return {top:1,ticks:[0]};
+ const raw=Math.max(maximum/4,1e-8), decade=10**Math.floor(Math.log10(raw));
+ const step=([1,2,2.5,5,10].find(n=>n*decade>=raw)??10)*decade;
+ return {top:4*step,ticks:[4,3,2,1,0].map(n=>Number((n*step).toPrecision(12)))};
+}

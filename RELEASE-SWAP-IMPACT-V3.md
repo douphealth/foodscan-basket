@@ -1,4 +1,4 @@
-# FoodScan comparison audit and UI revision 3
+# FoodScan comparison audit and Swap Lab (UI revision 4)
 
 Baseline: d4b5f61 (PR #3). The root remains the Cloudflare Pages site. No schema, price pipeline or grading-engine change.
 
@@ -10,7 +10,12 @@ Baseline: d4b5f61 (PR #3). The root remains the Cloudflare Pages site. No schema
 * Previous warning cutoffs were arbitrary and the dashboard compared total sugars with a free-sugar guideline. The UI now uses the [UK government concentration tables 2/3](https://assets.publishing.service.gov.uk/media/5a80cd03ed915d74e33fc7c5/FoP_Nutrition_labelling_UK_guidance.pdf#page=20) only for a matching category and unit. Low ≤5, high >22.5 g per 100 g food; low ≤2.5, high >11.25 g per 100 ml drink. This is not a complete front-of-pack rating: separate large labelled-portion rules can apply. No conversion of total sugars to added or [free sugars](https://www.who.int/publications/i/item/9789241549028).
 * A food category or an explicit unit conflict now requires checking the package. Equal-quantity comparisons do not convert grams to millilitres. Label overrides cannot carry missing nutrients across units. Missing is not zero. Peer medians no longer turn into product-specific savings. The separate evidence lookup runs only if opened; no background catalogue scan is needed to show the chart.
 * The compact Greek suggestion index lacks ingredient evidence. It is not shown for users with active dietary or allergen rules. The graph checks both records, handles changed profiles and discloses cached fallback records. This is not a guarantee of allergen absence. Always check the package.
-* Source dates remain visible. Quantities, frequency and personal rules are processed locally. No new library, analytics endpoint or chart service. Frontend cache and reload handshake are both foodscan-ui3-108.6.0; mutable daily assets revalidate. The API version stays 108.6.0.
+* Source dates remain visible. Quantities, frequency and personal rules are processed locally. No new library, analytics endpoint or chart service. Frontend cache and reload handshake are both foodscan-ui4-108.6.0; mutable daily assets revalidate. The API version stays 108.6.0.
+
+## Swap Lab redesign
+* The weekly takeaway leads, alongside an average-day figure and the 30-day projection. The three periods update the time marker, exact totals and balanced trade-offs. Portion size and weekly frequency stay visible and editable.
+* The chart uses a labelled zero-based scale shared by both products. A solid and a dashed line remain distinguishable without colour; a text equivalent covers each period. Explicit zero and coincident-line states are not blank. Missing sugar stays unavailable while other known nutrients remain usable.
+* “What you gain” and “What to weigh” show only measured changes in the nutrients relevant to a goal. They do not label a product healthy or suitable. A reported sugar concentration band can appear from high to low (or vice versa) according to the linked UK per-100 reference, not a medical target.
 
 ## Reproduce
 

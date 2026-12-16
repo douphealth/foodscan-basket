@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
-A, B, C = "2000000000015", "2000000000022", "2000000000039"
+A, B, C, D = "2000000000015", "2000000000022", "2000000000039", "2000000000046"
 
 
 class Static(SimpleHTTPRequestHandler):
@@ -42,6 +42,8 @@ products = {
     B: drink(B, "Example Cola Light", 2, .04),
     C: drink(C, "Example Cola Zero", 0, .02),
 }
+products[D] = drink(D, "Example Cola Label Incomplete", 3, .04)
+del products[D]["nutriments"]["sugars_100g"]
 products[C]["ingredients_text"] = "Ingredients: water, milk"
 products[C]["allergens_tags"] = ["en:milk"]
 lookups, errors = [], []
@@ -68,20 +70,35 @@ def intercept(route):
 
 def verify_panel(page, panel):
     expect(panel.locator(".fsi-graph")).to_be_visible()
-    expect(panel.locator(".fsi-level")).to_have_text(["High", "Low"])
+    expect(panel.locator(".fsi-sugars .fsi-level")).to_have_text(["High", "Low"])
     amount, times = panel.locator("input").all()
     expect(amount).to_have_value("250")
     amount.fill("500")
     times.fill("3")
     expect(panel.locator(".fsi-delta")).to_have_text(["21.43 g", "150 g", "642.86 g"])
     expect(panel.locator(".fsi-metric-foot")).to_contain_text("50 g less")
-    expect(panel.locator(".fsi-tone-tradeoff")).to_contain_text("1.93 g more")
+    expect(panel.locator(".fsi-tradeoffs .fsi-tone-tradeoff")).to_contain_text("0.45 g more")
+    expect(panel.locator(".fsi-live")).to_contain_text("150 g less")
+    expect(panel.locator(".fsi-live")).to_contain_text("83% less than current")
+    expect(panel.locator(".fsi-band-ribbon")).to_contain_text("High")
+    expect(panel.locator(".fsi-band-ribbon")).to_contain_text("Low")
+    expect(panel.locator(".fsi-y-axis span").last).to_have_text("0")
+    expect(panel.locator(".fsi-chart")).to_have_attribute("aria-label", "Projected totals by day (g). Avg. day: Current 25.71 g, Alternative 4.29 g. 7 days: Current 180 g, Alternative 30 g. 30 days: Current 771.43 g, Alternative 128.57 g")
     for width in [320, 390, 1040]:
         page.set_viewport_size({"width": width, "height": 850})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert panel.evaluate("""p => [...p.querySelectorAll('input, button, .fsi-graph, .fsi-axis span, .fsi-sugars, .fsi-periods')]
             .every(e => e.scrollWidth <= e.clientWidth+1 && e.getBoundingClientRect().right <= innerWidth+1)""")
         assert panel.locator(".fsi-title").evaluate("e => e.offsetHeight > 10")
+    day = panel.locator('[data-horizon="day"]')
+    day.click()
+    expect(day).to_have_attribute("aria-pressed", "true")
+    expect(panel.locator(".fsi-live")).to_contain_text("21.43 g less")
+    expect(panel.locator(".fsi-x-axis span").last).to_have_text("30")
+    month = panel.locator('[data-horizon="month"]')
+    month.click()
+    expect(panel.locator(".fsi-live")).to_contain_text("642.86 g less")
+    expect(panel.locator(".fsi-y-axis span").first).to_have_text("800")
     week = panel.locator('[data-horizon="week"]')
     week.focus()
     week.press("Space")
@@ -95,10 +112,14 @@ def verify_panel(page, panel):
     panel.locator(".fsi-choose").select_option("sugars")
     expect(panel.locator(".fsi-live")).to_contain_text("150 g more")
     panel.locator(".fsi-input").nth(1).fill("2.5")
-    expect(panel.locator(".fsi-graph")).to_be_hidden()
-    expect(panel.locator(".fsi-status")).to_contain_text("whole occasions")
+    expect(panel.locator(".fsi-chart")).to_have_count(0)
+    expect(panel.locator(".fsi-empty")).to_contain_text("whole occasions")
     panel.locator(".fsi-input").nth(1).fill("7")
-    expect(panel.locator(".fsi-graph")).to_be_visible()
+    expect(panel.locator(".fsi-chart")).to_be_visible()
+    panel.locator(".fsi-choose").select_option("protein")
+    expect(panel.locator(".fsi-overlap")).to_have_text("Both totals are zero")
+    expect(panel.locator(".fsi-live")).to_contain_text("No change")
+    expect(panel.locator(".fsi-delta")).to_have_text(["0 g"]*3)
     assert "undefined" not in panel.inner_text()
 
 
@@ -119,7 +140,7 @@ def run(browser, url):
     page.evaluate("""pins => {
        localStorage.setItem('foodscan:compare:v98', JSON.stringify(pins));
        dispatchEvent(new StorageEvent('storage', {key:'foodscan:compare:v98'}));
-    }""", [{"barcode": code, "name": item["product_name"]} for code, item in products.items()])
+    }""", [{"barcode": code, "name": item["product_name"]} for code, item in products.items() if code != D])
     page.locator("[data-fs98-open-cmp]").click()
     modal = page.locator("#fs98-modal")
     expect(modal.locator(".fsi-graph")).to_be_visible()
@@ -147,6 +168,18 @@ def run(browser, url):
     expect(panel.locator(".fsi-title")).to_contain_text("Τι αλλάζει")
     assert "undefined" not in panel.inner_text()
     print("PASS: profile change blocks dairy, Greek rendering")
+    page.evaluate("""() => {
+       localStorage.setItem('fs13:profile', JSON.stringify({language:'en'}));
+       dispatchEvent(new StorageEvent('storage', {key:'fs13:profile'}));
+    }""")
+    page.goto(f"{url}#/compare/{A}/{D}")
+    expect(panel.locator(".fsi-empty")).to_contain_text("Not enough label data")
+    expect(panel.locator(".fsi-chart")).to_have_count(0)
+    expect(panel.locator(".fsi-sugars")).to_contain_text("Not reported")
+    panel.locator(".fsi-choose").select_option("salt")
+    expect(panel.locator(".fsi-chart")).to_be_visible()
+    print("PASS: absent sugar is not zero; known salt still works")
+
     assert not errors, errors
     context.close()
 
