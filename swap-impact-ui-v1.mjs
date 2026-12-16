@@ -197,7 +197,7 @@ const Studio={
  en:{
   mark:'The swap lab', intro:'See the difference at the amount you actually eat or drink.',
   summary:'Projected change', underDay:'on an average day', underWeek:'over 7 days', underMonth:'over 30 days',
-  day:'Avg. day', week:'7 days', month:'30 days', portion:'Make it your portion', example:'Example pattern', your:'Your pattern',
+  day:'Avg. day', week:'7 days', month:'30 days', portion:'Change amount or frequency', example:'Example pattern', your:'Your pattern',
   each:'each time', times:n=>n===1?'once a week':n+' times a week',
   dayNote:'Daily average includes days without a swap. The lines spread your weekly pattern evenly over time.',
   metric:'Nutrient', none:'No change', zeroTotals:'Both totals are zero', sameTotals:'The lines overlap',
@@ -221,7 +221,7 @@ const Studio={
  el:{
   mark:'Εργαστήριο σύγκρισης', intro:'Δες τη διαφορά στην ποσότητα που όντως καταναλώνεις.',
   summary:'Εκτιμώμενη αλλαγή', underDay:'κατά μέσο όρο ανά ημέρα', underWeek:'σε 7 ημέρες', underMonth:'σε 30 ημέρες',
-  day:'Μ.Ο. ημέρας', week:'7 ημέρες', month:'30 ημέρες', portion:'Η ποσότητά σου', example:'Ενδεικτική χρήση', your:'Η χρήση σου',
+  day:'Μ.Ο. ημέρας', week:'7 ημέρες', month:'30 ημέρες', portion:'Άλλαξε ποσότητα ή συχνότητα', example:'Ενδεικτική χρήση', your:'Η χρήση σου',
   each:'ανά φορά', times:n=>n===1?'μία φορά την εβδομάδα':n+' φορές την εβδομάδα',
   dayNote:'Ο ημερήσιος μέσος όρος περιλαμβάνει τις ημέρες χωρίς αλλαγή. Οι γραμμές μοιράζουν τη χρήση ομοιόμορφα.',
   metric:'Στοιχείο', none:'Καμία αλλαγή', zeroTotals:'Και τα δύο σύνολα είναι μηδέν', sameTotals:'Οι γραμμές συμπίπτουν',
@@ -339,7 +339,7 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
  const diff=row=>row.delta===0?w.same:fmt(Math.abs(row.delta))+' '+unitOf(row.key)+' '+(row.delta<0?w.less:w.more);
  panel.replaceChildren();panel.setAttribute('aria-label',w.title);
  const status=el('p','fsi-status',t.loading);status.setAttribute('role','status');panel.append(status);
- let rawA,rawB,a,b,amount,frequency=7,selected='sugars',period='week',edited=false;
+ let rawA,rawB,a,b,amount,frequency=7,selected='sugars',period='week',edited=false,portionOpen=false;
  try{
   [rawA,rawB]=await Promise.all([getProduct(baseCode,local),getProduct(swapCode,local)]);
   if(!status.isConnected)return;
@@ -450,7 +450,8 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
    };
    controls.append(field(v.amount,amount,1,1000,a.basis,a.basis==='ml'?[250,330,500]:[30,50,100],n=>amount=n),
                    field(v.frequency,frequency,1,21,'',[1,3,7],n=>frequency=n));
-   const portionCard=add(el('div','fsi-portion'),el('h4','',u.portion),controls);
+   const portionCard=add(el('details','fsi-portion'),el('summary','',u.portion),controls);
+   portionCard.open=portionOpen;portionCard.addEventListener('toggle',()=>{portionOpen=portionCard.open;});
    const choose=el('select','fsi-choose');choose.setAttribute('aria-label',w.choose);
    for(const [key] of METRICS){
     // Leave total sugar selectable when unknown instead of replacing it with
