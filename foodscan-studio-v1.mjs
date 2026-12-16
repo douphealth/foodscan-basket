@@ -1,0 +1,132 @@
+/* FoodScan’s home workbench. Move the native controls, never clone a form,
+ * invent a product, or create another router. The interactive example is kept. */
+const COPY = {
+  en: {
+    folio: 'THE LABEL STUDIO', first: 'Know what’s in', last: 'your basket.',
+    lead: 'Scan a barcode to check the grade, what drives it, and how a similar food compares.',
+    lookup: 'Name or barcode', example: 'Try a sample scan',
+    demo: 'See how a label turns into a grade and a side-by-side comparison. No camera needed.',
+    fallbackTitle: 'Try it with a real product', fallbackLead: 'Open the scanner for a food you have, or choose one of the examples above.',
+    series: 'SCAN / READ / COMPARE', workspace: 'Choice workspace',
+  },
+  el: {
+    folio: 'ΔΙΑΒΑΣΕ ΤΗΝ ΕΤΙΚΕΤΑ', first: 'Τι έχει μέσα', last: 'το καλάθι σου;',
+    lead: 'Σκάναρε τον γραμμωτό κώδικα για να δεις τη βαθμολογία, πώς προκύπτει και πώς συγκρίνεται με ένα παρόμοιο τρόφιμο.',
+    lookup: 'Όνομα ή κωδικός', example: 'Δοκίμασε μια σάρωση',
+    demo: 'Δες πώς μια ετικέτα γίνεται βαθμολογία και σύγκριση. Δεν χρειάζεται κάμερα.',
+    fallbackTitle: 'Δοκίμασε με ένα προϊόν', fallbackLead: 'Άνοιξε τη σάρωση για ένα τρόφιμο που έχεις ή διάλεξε ένα παράδειγμα παραπάνω.',
+    series: 'ΣΑΡΩΣΗ / ΕΤΙΚΕΤΑ / ΣΥΓΚΡΙΣΗ', workspace: 'Χώρος επιλογών',
+  },
+  de: {
+    folio: 'DAS ETIKETTENSTUDIO', first: 'Das steckt in', last: 'deinem Einkauf.',
+    lead: 'Scanne den Barcode. Sieh die Bewertung, ihre Gründe und den Vergleich mit einem ähnlichen Produkt.',
+    lookup: 'Name oder Barcode', example: 'Probiere einen Scan aus',
+    demo: 'So wird aus einem Etikett eine Bewertung und ein Vergleich. Ganz ohne Kamera.',
+    fallbackTitle: 'Mit einem Produkt ausprobieren', fallbackLead: 'Öffne den Scanner für dein Produkt oder wähle eines der Beispiele oben.',
+    series: 'SCANNEN / LESEN / VERGLEICHEN', workspace: 'Produktauswahl',
+  },
+  es: {
+    folio: 'EL ESTUDIO DE ETIQUETAS', first: 'Mira qué hay en', last: 'tu cesta.',
+    lead: 'Escanea un código de barras para ver la nota, sus motivos y cómo se compara con otro alimento similar.',
+    lookup: 'Nombre o código', example: 'Prueba un escaneo',
+    demo: 'Mira cómo una etiqueta se convierte en una nota y una comparación. Sin usar la cámara.',
+    fallbackTitle: 'Pruébalo con un producto', fallbackLead: 'Abre el escáner para tu producto o elige uno de los ejemplos de arriba.',
+    series: 'ESCANEA / LEE / COMPARA', workspace: 'Espacio de elección',
+  },
+  fr: {
+    folio: 'LE STUDIO DES ÉTIQUETTES', first: 'Regardez dans', last: 'votre panier.',
+    lead: 'Scannez un code-barres pour voir la note, ses raisons et la comparaison avec un produit similaire.',
+    lookup: 'Nom ou code-barres', example: 'Essayez un scan',
+    demo: 'Voyez comment une étiquette devient une note et un comparatif. Sans caméra.',
+    fallbackTitle: 'Essayez avec un vrai produit', fallbackLead: 'Ouvrez le scanner pour votre produit ou choisissez l’un des exemples ci-dessus.',
+    series: 'SCANNER / LIRE / COMPARER', workspace: 'Espace de choix',
+  },
+  it: {
+    folio: 'LO STUDIO DELLE ETICHETTE', first: 'Scopri cosa c’è nel', last: 'tuo carrello.',
+    lead: 'Scansiona il codice a barre per vedere il voto, i motivi e il confronto con un alimento simile.',
+    lookup: 'Nome o codice a barre', example: 'Prova una scansione',
+    demo: 'Scopri come un’etichetta diventa un voto e un confronto. Non serve la fotocamera.',
+    fallbackTitle: 'Prova con un prodotto reale', fallbackLead: 'Apri lo scanner per il tuo prodotto o scegli uno degli esempi qui sopra.',
+    series: 'SCANSIONA / LEGGI / CONFRONTA', workspace: 'Spazio di scelta',
+  },
+};
+
+function node(tag, name, text) {
+  const x = document.createElement(tag);
+  if (name) x.className = name;
+  if (text) x.textContent = text;
+  return x;
+}
+
+export function mountStudioHome(view) {
+  const routeView = view.querySelector(':scope > .view');
+  if (!routeView) return null;
+  const current = routeView.querySelector(':scope > .fs-studio');
+  if (current) return current;
+
+  const page = routeView.querySelector(':scope > .page.home');
+  const example = page?.querySelector('.home__hero.hero21');
+  const copy = example?.querySelector('.hero21__copy');
+  const title = copy?.querySelector('h1'), lead = copy?.querySelector('.lead');
+  const scanbox = copy?.querySelector('.scanbox'), scan = scanbox?.querySelector('[data-act="go-scan"]');
+  const field = scanbox?.querySelector('#q'), samples = copy?.querySelector('.tryrow');
+  const workspace = copy?.querySelector('.pill21'), trust = page?.querySelector('.trustrow');
+  if (!(title && lead && scan && field && samples && workspace && trust)) return null;
+
+  const language = document.documentElement.lang.toLowerCase().split('-')[0];
+  const t = Object.hasOwn(COPY, language) ? COPY[language] : COPY.en;
+  const studio = node('section', 'fs-studio');
+  const entry = node('div', 'fs-studio__entry');
+  const name = node('p', 'fs-studio__eyebrow', t.folio);
+  const titleId = 'fs-studio-title';
+  studio.setAttribute('aria-labelledby', titleId);
+  title.id = titleId;
+  title.replaceChildren(document.createTextNode(t.first + ' '), node('em', '', t.last));
+  lead.textContent = t.lead;
+  field.placeholder = t.lookup; // the existing translated accessible form label stays.
+  field.form?.setAttribute('role', 'search');
+  const scanIcon = scan.querySelector('svg');
+  const scanName = node('span', 'fs-studio__scan-name', scan.textContent.trim());
+  const arrow = node('span', 'fs-studio__arrow', '→');
+  arrow.setAttribute('aria-hidden', 'true');
+  scan.replaceChildren(...(scanIcon ? [scanIcon] : []), scanName, arrow);
+  entry.append(name, title, lead, scanbox);
+
+  const poster = node('div', 'fs-studio__poster');
+  poster.setAttribute('aria-hidden', 'true');
+  const detail = node('p', 'fs-studio__folio', 'FS / 01');
+  const art = node('img', 'fs-studio__art');
+  art.src = '/assets/studio-shelf-v1.svg';
+  art.alt = '';
+  art.width = 560;
+  art.height = 416;
+  art.decoding = 'async';
+  poster.append(detail, art, node('p', 'fs-studio__series', t.series));
+
+  workspace.className = 'fs-studio__workspace';
+  const workspaceGlyph = workspace.querySelector('svg');
+  workspace.replaceChildren(node('span', '', t.workspace), ...(workspaceGlyph ? [workspaceGlyph] : []));
+  const tools = node('div', 'fs-studio__tools');
+  tools.append(samples, workspace);
+  studio.append(entry, poster, tools, trust);
+
+  // The original demo still owns its animation, controls, stage and scale.
+  example.classList.add('fs-studio-example');
+  const standalone = !!example.querySelector('.stg-phone--standalone, .stg-rail--static');
+  const demo = node('h2', '', standalone ? t.fallbackTitle : t.example);
+  demo.id = 'fs-studio-example-title';
+  example.setAttribute('aria-labelledby', demo.id);
+  example.removeAttribute('aria-label');
+  copy.append(demo, node('p', 'fs-studio-example__lead', standalone ? t.fallbackLead : t.demo));
+  routeView.prepend(studio);
+  return studio;
+}
+
+export function enhanceStudioScanner(view) {
+  const photo = view.querySelector('.scan #photo[hidden]');
+  // Visually hidden, but keyboard reachable. Native file input/change handler unchanged.
+  if (photo) {
+    photo.classList.add('sr');
+    photo.hidden = false;
+  }
+}

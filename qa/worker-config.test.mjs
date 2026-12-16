@@ -15,6 +15,6 @@ test('named Cloudflare Worker deploys the FoodScan backend with the scoped asset
   assert.ok(!cfg.routes && !cfg.route && !cfg.account_id, 'do not alter custom domains or hard-code an account');
   assert.match(cfg.build.command,/node build\.mjs --check && node tools\/build-worker-assets\.mjs/);
   assert.match(worker,/worker_default as default/);
-  for (const file of ['index.html','sw.js','_headers','swap-impact-ui-v1.mjs','swap-impact-core-v1.mjs','assets']) assert.ok(pack.includes("'"+file+"'"), file);
+  for (const file of ['index.html','sw.js','_headers','swap-impact-ui-v1.mjs','swap-impact-core-v1.mjs','foodscan-studio-v1.css','foodscan-studio-v1.mjs','assets']) assert.ok(pack.includes("'"+file+"'"), file);
   for (const file of ['.git','src','qa','tools','_worker.js','price-refresh']) assert.ok(!pack.includes("'"+file+"'"), file+' must not be a public asset');
 });

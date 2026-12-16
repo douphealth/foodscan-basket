@@ -1,0 +1,290 @@
+/* FoodScan · The Label Studio. New entry and utility surfaces only.
+   Report grade/scale/reasons/evidence use their existing styles. */
+:root {
+  --studio-ink: #15362d;
+  --studio-muted: #496052;
+  --studio-paper: #fbf8ed;
+  --studio-soft: #efe9d8;
+  --studio-border: #b7baa4;
+  --studio-pine: #15372e;
+  --studio-lit: #f7e5a5;
+  --studio-accent: #1d5e47;
+  --studio-focus: #956118;
+  --studio-gutter: clamp(12px,2.7vw,32px);
+  --studio-width: 1264px;
+}
+:root[data-theme=dark] {
+  --studio-ink: #f4edda;
+  --studio-muted: #c4cfbf;
+  --studio-paper: #1a2e26;
+  --studio-soft: #263d32;
+  --studio-border: #607464;
+  --studio-accent: #cce5b5;
+  --studio-focus: #f7d688;
+}
+
+/* On desktop retain the toolbar dimensions. On the home and Search phone
+   views, restore a visible food-scan wordmark and the existing language switch. */
+#app>.top,#app>.dock {
+  background: #19382f;
+  border-color: #52705e;
+  box-shadow: 0 15px 26px -19px #0e2b2070;
+  color: #faf4e5;
+}
+#app>.top .brand{color:#fbf5e7;font-weight:720}
+#app>.top .brand__mark {
+  color:#18372a;
+  background:#e9dfad;
+  border:1px solid #f7e9bc;
+  box-shadow:0 2px 6px #091a1673;
+}
+#app>.top .brand__mark svg{color:#18372a}
+#app>.top .top__nav a,#app>.dock a[href] {color:#e1e9df}
+#app>.top .top__nav a:hover,#app>.dock a[href]:not(.dock__scan):hover {background:#315447;color:#faf8e9}
+#app>.top .top__nav a[aria-current="page"],#app>.dock a[aria-current="page"]:not(.dock__scan) {
+  color:#f9e9ae;background:#334f3e;box-shadow:inset 0 0 0 1px #7f8e6e;
+}
+#app>.top .top__scan,#app>.dock .dock__scan>span {
+  color:#19382a;background:var(--studio-lit);border-color:#f9eac0;
+  box-shadow:0 4px 11px #071b1766;
+}
+#app>.top .langswitch{background:#29483b;border-color:#637b69}
+#app>.top .langswitch__btn{color:#dae6d9}
+#app>.top .langswitch__btn.is-on{color:#15352b;background:#f8eed5;box-shadow:none}
+#app>.top :where(a,button):focus-visible,#app>.dock a:focus-visible {
+  outline:2px solid #ffe4a3;outline-offset:3px;
+}
+@media (max-width:899px){
+  body:is([data-route="home"],[data-route="search"]) #app>.top {
+    box-sizing:border-box;position:relative;display:flex;justify-content:space-between;align-items:center;
+    width:calc(100% - var(--studio-gutter)*2);height:53px;margin:9px auto 0;padding:4px 9px;
+    gap:6px;border:1px solid #52705e;border-radius:16px;
+  }
+  /* These routes still have the same direct navigation in the dock; the top
+     toolbar keeps its nonduplicated mobile language controls. */
+  body:is([data-route="home"],[data-route="search"]) #app>.top :is(.top__nav,.top__scan){display:none}
+  #app>.top .brand{gap:7px;min-height:44px;font-size:1.16rem}
+  #app>.top .brand__mark{width:31px;height:31px;border-radius:9px}
+  #app>.top .brand__mark svg{width:17px}
+  #app>.top .langswitch{padding:2px}
+  #app>.top .langswitch__btn{min-height:33px;padding:0 7px;min-width:32px}
+  #app>.dock.fp-dock-expanded{border-radius:20px;bottom:max(7px,env(safe-area-inset-bottom,0px))}
+  #app>.dock.fp-dock-expanded>a:not(.dock__scan) {min-height:48px}
+  #app>.dock .dock__scan>span{box-shadow:0 0 0 2px #19382f,0 0 0 3px #f4dfa0,0 5px 12px #091d1677}
+}
+
+#view>.view>.fs-studio {
+  box-sizing:border-box;
+  width:min(var(--studio-width),calc(100% - var(--studio-gutter)*2));
+  min-width:0;margin:clamp(11px,2.1vw,25px) auto 0;
+  display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
+  grid-template-areas:"entry poster" "tools tools" "trust trust";
+  background:var(--studio-paper);color:var(--studio-ink);
+  border:1px solid var(--studio-border);border-radius:clamp(19px,2.6vw,32px);
+  box-shadow:0 28px 50px -42px #2035289c;
+}
+.fs-studio__entry {
+  grid-area:entry;min-width:0;align-self:center;
+  padding:clamp(19px,4vw,55px) clamp(17px,4.6vw,68px);
+}
+.fs-studio__eyebrow,.fs-studio__folio,.fs-studio__series{
+  font-family:var(--font-mono,monospace);font-weight:600;letter-spacing:.15em;
+}
+.fs-studio__eyebrow{
+  display:flex;align-items:center;gap:8px;color:var(--studio-muted);font-size:.74rem;line-height:1.25;
+  margin:0 0 clamp(12px,1.6vw,23px);
+}
+.fs-studio__eyebrow::before{
+  content:"";flex:0 0 27px;height:11px;
+  background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 5px,transparent 5px 7px,currentColor 7px 8px,transparent 8px 11px);
+}
+#view>.view>.fs-studio h1{
+  color:var(--studio-ink);font-family:var(--font-display,Georgia,serif);font-weight:710;
+  font-size:clamp(2.65rem,5.35vw,5.5rem);letter-spacing:-.05em;line-height:.98;text-wrap:balance;
+  max-width:15ch;margin:0;
+}
+#view>.view>.fs-studio h1 em{display:block;color:var(--studio-accent);font-weight:620;font-style:italic;letter-spacing:-.057em}
+#view>.view>.fs-studio .lead {
+  color:var(--studio-muted);font-size:clamp(.96rem,1.4vw,1.18rem);line-height:1.53;
+  max-width:38ch;margin:clamp(11px,1.5vw,19px) 0 clamp(15px,2vw,24px);
+}
+#view>.view>.fs-studio .scanbox {
+  display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;
+  gap:9px;margin:0;max-width:28rem;
+}
+#view>.view>.fs-studio .scanbox>.btn {
+  display:grid;grid-template-columns:24px minmax(0,1fr) 22px;gap:12px;align-items:center;
+  justify-items:start;min-height:56px;padding:10px 15px;white-space:normal;
+  border:1px solid #406a55;border-radius:12px;background:#1a4939;color:#fff4d5;
+  font-size:1.03rem;text-align:start;box-shadow:0 5px 0 #123a2e;
+}
+#view>.view>.fs-studio .scanbox>.btn:hover{background:#225740}
+#view>.view>.fs-studio .scanbox>.btn:active{box-shadow:0 2px 0 #123a2e;transform:translateY(2px)}
+.fs-studio__scan-name{min-width:0;overflow-wrap:anywhere;line-height:1.23}
+.fs-studio__arrow{font-size:1.32rem;line-height:1;justify-self:end}
+#view>.view>.fs-studio .finder{
+  display:grid;grid-template-columns:minmax(0,1fr) 43px;gap:6px;min-width:0;box-sizing:border-box;
+  padding:3px 4px 3px 9px;margin:6px 0 0;border-radius:12px;border:1px solid var(--studio-border);
+  background:var(--studio-soft);box-shadow:none;color:var(--studio-ink);
+}
+#view>.view>.fs-studio .finder input{width:100%;min-width:0;font-size:1rem;color:var(--studio-ink);padding:0 4px}
+#view>.view>.fs-studio .finder input::placeholder{color:var(--studio-muted);opacity:1}
+#view>.view>.fs-studio .finder button{
+  display:grid;place-items:center;min-height:44px;width:43px;min-width:0;
+  padding:0;border:1px solid #7d8e74;border-radius:9px;background:var(--studio-paper);color:var(--studio-ink);
+}
+#view>.view>.fs-studio .finder button:hover{background:var(--studio-ink);color:var(--studio-paper)}
+#view>.view>.fs-studio .finder__msg{margin:0;color:var(--bad);text-align:start}
+#view>.view>.fs-studio :is(a,button,input):focus-visible{outline:2px solid var(--studio-focus);outline-offset:2px}
+
+.fs-studio__poster {
+  box-sizing:border-box;grid-area:poster;position:relative;isolation:isolate;overflow:hidden;
+  display:grid;align-content:center;justify-items:center;min-width:0;
+  margin:9px 9px 9px 0;border-radius:clamp(13px,1.9vw,24px);background:#173b30;
+  border:1px solid #4d7260;color:#e4eed0;
+}
+.fs-studio__art{display:block;width:100%;max-width:560px;height:auto;object-fit:contain}
+.fs-studio__folio,.fs-studio__series {
+  position:absolute;z-index:1;line-height:1.3;font-size:.67rem;margin:0;
+}
+.fs-studio__folio {inset:13px auto auto 15px;border:1px solid #7e9b86;border-radius:3px;padding:3px 6px}
+.fs-studio__series {inset:auto 10px 11px;text-align:center}
+
+.fs-studio__tools {
+  box-sizing:border-box;grid-area:tools;display:flex;justify-content:space-between;align-items:center;gap:12px;
+  min-width:0;padding:10px clamp(14px,3vw,28px);border-top:1px dashed var(--studio-border);
+}
+#view>.view>.fs-studio .tryrow{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:5px;margin:0;order:initial}
+#view>.view>.fs-studio .tryrow>span {
+  font-size:.75rem;line-height:1.2;font-weight:670;color:var(--studio-muted);padding-inline-end:4px;
+}
+#view>.view>.fs-studio .tryrow>a {
+  display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:44px;
+  line-height:1.2;padding:4px 8px;color:var(--studio-ink);background:var(--studio-soft);
+  border:1px solid var(--studio-border);border-radius:8px;font-size:.79rem;white-space:normal;
+}
+#view>.view>.fs-studio .tryrow>a:hover {border-color:var(--studio-accent);text-decoration:underline}
+.fs-studio__workspace {
+  flex:0 1 auto;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  padding:6px 12px;border:1px solid var(--studio-border);border-radius:9px;color:var(--studio-ink);
+  font-size:.83rem;font-weight:720;text-align:start;line-height:1.3;
+}
+.fs-studio__workspace:hover{border-color:var(--studio-accent);background:var(--studio-soft)}
+.fs-studio__workspace svg{flex:none}
+#view>.view>.fs-studio>.trustrow {
+  grid-area:trust;display:grid;grid-template-columns:1.15fr 1fr 1fr;align-items:start;gap:10px 16px;
+  min-width:0;margin:0;padding:11px clamp(14px,3vw,28px);list-style:none;border-top:1px solid var(--studio-border);
+}
+#view>.view>.fs-studio>.trustrow li {
+  display:flex;align-items:start;gap:7px;min-width:0;
+  background:transparent;padding:0;border:0;border-radius:0;color:var(--studio-muted);
+  font-size:.76rem;line-height:1.34;text-wrap:pretty;
+}
+#view>.view>.fs-studio>.trustrow li svg{color:var(--studio-accent);flex:none;margin-top:1px}
+#view>.view>.fs-studio+.fs98-hub {
+  width:min(var(--studio-width),calc(100% - var(--studio-gutter)*2));margin-top:16px;
+  border:1px solid var(--studio-border);border-radius:18px;background:var(--studio-paper);
+}
+
+/* The guided example still contains its real stage/scale. The shopping
+   workbench above is separate, so skipping the example costs no functionality. */
+#view .page.home .hero21.fs-studio-example {background:#18392f;color:#f5efdd;padding-block:19px;border-radius:23px}
+#view .page.home .fs-studio-example .hero21__copy h2 {
+  font-family:var(--font-display,Georgia,serif);font-size:clamp(1.7rem,4.2vw,3.8rem);
+  line-height:1.03;letter-spacing:-.035em;text-wrap:balance;margin:0;color:#f9e9ba;
+}
+.fs-studio-example__lead {max-width:40ch;color:#e2ecda;margin:.7em 0 0;line-height:1.5}
+#view .page.home .fs-studio-example .hero21__stage {display:grid;min-height:0}
+#view .page.home .fs-studio-example .stg-rail {display:block}
+#view .page.home .fs-studio-example :is(.stg-preview-note,.stg-static-note){color:#d8e6d5}
+#view .page.home .fs-studio-example .hero21__top {display:none} /* language lives in the app bar */
+#view .page.home .home__rest .head21 h2{color:var(--studio-ink);text-wrap:balance}
+@media (min-width:980px) {
+  #view .page.home .fs-studio-example .stg-frame{width:min(232px,100%)}
+}
+@media (max-width:899px) {
+  #view>.view>.fs-studio{
+    grid-template-columns:minmax(0,1fr);grid-template-areas:"entry" "poster" "tools" "trust";
+  }
+  .fs-studio__entry{padding:clamp(17px,4.8vw,33px)}
+  #view>.view>.fs-studio h1{font-size:clamp(2.35rem,10.8vw,4.6rem)}
+  #view>.view>.fs-studio .lead{max-width:40ch}
+  #view>.view>.fs-studio .scanbox{max-width:none}
+  .fs-studio__poster{
+    height:clamp(136px,42vw,283px);margin:0 7px 7px;align-content:center;
+  }
+  .fs-studio__art{max-width:490px;width:91%;height:auto;transform:translateY(-5px)}
+  .fs-studio__folio{inset:6px auto auto 6px;font-size:.59rem}
+  .fs-studio__series{inset:auto 0 0;padding:3px 4px;background:#193b30;border-top:1px solid #6c8c75;font-size:.58rem;letter-spacing:.11em}
+  .fs-studio__tools{gap:9px}
+}
+@media (max-width:520px) {
+  .fs-studio__tools {align-items:stretch;flex-direction:column}
+  #view>.view>.fs-studio .tryrow>span{flex:0 0 100%;min-height:14px}
+  .fs-studio__workspace{align-self:start}
+  #view>.view>.fs-studio>.trustrow{grid-template-columns:1fr;gap:6px}
+  #view .page.home .fs-studio-example .stg-frame{width:min(232px,100%);height:auto;aspect-ratio:304/640}
+}
+@media (max-width:350px) {
+  #view>.view>.fs-studio h1{font-size:clamp(2.2rem,11.4vw,2.5rem)}
+  .fs-studio__eyebrow{font-size:.65rem;letter-spacing:.105em}
+  .fs-studio__tools{padding-inline:10px}
+  #view>.view>.fs-studio .tryrow>a{font-size:.74rem;padding-inline:5px}
+}
+
+/* Search and actions share the same paper, ink and corner details. Styles
+   never target elements inside the protected grade section. */
+#view .page:has(>#results){
+  max-width:820px;min-height:min(67vh,680px);
+}
+#view .page:has(>#results)>.page__title {
+  margin-bottom:13px;color:var(--studio-ink);font-size:clamp(2.55rem,7.8vw,4.4rem);line-height:1;
+}
+#view .page:has(>#results)>.page__title::before {
+  content:"";display:block;width:42px;height:13px;margin:0 0 13px;
+  background:repeating-linear-gradient(90deg,var(--studio-accent) 0 1px,transparent 1px 4px,var(--studio-accent) 4px 7px,transparent 7px 10px);
+}
+#view .page:has(>#results)>.finder {
+  border-radius:14px;min-height:55px;box-shadow:none;
+  background:var(--studio-paper);border-color:var(--studio-border);
+}
+#view .page:has(>#results)>.finder .btn {
+  min-height:44px;min-width:44px;background:#1a4939;color:#fff4d5;border-radius:9px;
+}
+#view .page:has(>#results)>#results>.block {
+  border-radius:15px;background:var(--studio-paper);border-color:var(--studio-border);
+  border-inline-start:4px solid var(--studio-accent);
+}
+#view .page:has(>#results)>#results .opt {
+  min-height:44px;border-radius:8px;background:var(--studio-soft);
+  color:var(--studio-ink);border-color:var(--studio-border);
+}
+#view .page:has(>#results) :is(button,input,a):focus-visible{outline-color:var(--studio-focus)}
+#view .report__bar>.icon-btn{background:var(--studio-paper);border-color:var(--studio-border)}
+#view .report__side>.card,#view .report__side>.fs76-details{border-color:var(--studio-border)}
+#view .ws-page>.card,#view .page:has(#rules-title)>.card{border-color:var(--studio-border)}
+#view .fsi-product-switch{border-color:var(--studio-border);box-shadow:0 15px 32px -27px #0f332d9c}
+
+/* The camera viewport and controls still use native app behavior. This is
+   the private-device/manual fallback, styled as the same label workbench. */
+#view .scan.no-camera{
+  color:#f7ecd0;background-color:#112d25;
+  background-image:linear-gradient(#6f9c8319 1px,transparent 1px),linear-gradient(90deg,#6f9c8319 1px,transparent 1px);
+  background-size:32px 32px;
+}
+#view .scan.no-camera .scan__top h1{font-family:var(--font-display,Georgia,serif);font-size:clamp(1.09rem,4.4vw,1.56rem)}
+#view .scan.no-camera .scan__hint{
+  color:#302c1c;background:#f6e5ad;border:1px solid #c2a663;border-radius:12px;
+  margin-top:clamp(20px,7vh,65px);
+}
+#view .scan.no-camera .scan__panel{
+  background:#1b3c30;border:1px solid #64836d;border-radius:14px;padding:12px;
+}
+#view .scan.no-camera .finder{border-radius:10px;background:#faf5e6;border-color:#b8c0a3}
+#view .scan.no-camera .finder button{background:#1b4c39;color:#fff3d4;border-radius:8px}
+#view .scan.no-camera .scan__alts .btn{min-height:46px;color:#f5eedb;border-radius:8px;border-color:#789380}
+#view .scan .scan__alts label:focus-within{outline:2px solid #ffe4a3;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){
+  #view>.view>.fs-studio :is(a,button,input){transition:none}
+  #view>.view>.fs-studio .scanbox>.btn:active{transform:none}
+}
