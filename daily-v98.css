@@ -560,3 +560,132 @@ a.fsi-source{text-decoration:underline;text-underline-offset:2px}
  .fsi-digest-card{padding:7px 6px}
  .fsi-digest-card .fsi-change span,.fsi-digest-card .fsi-digest-note{font-size:.8rem}
 }
+
+/* UI8 · App shell and utility surfaces. The original report hero, grade, evidence and calculation styles are not touched. */
+:root{--fs8-soft-line:color-mix(in srgb,var(--line2,#c7d4c7) 82%,var(--brand,#17694a));--fs8-card:color-mix(in srgb,var(--surface,#fffdf7) 97%,var(--brand-soft,#dceee0));--fs8-lift:0 12px 30px -20px #173a3566;--fs8-focus:#21739d}
+:root[data-theme=dark]{--fs8-focus:#8eccfb;--fs8-lift:0 12px 30px -18px #000b}
+
+/* Existing nav order and dock behavior stay the same. Clear, visible current page and touch/focus targets. */
+#app>.top,#app>.dock{
+ background:color-mix(in srgb,var(--surface,#fffdf7) 94%,var(--brand-soft,#dceee0));
+ border-color:var(--fs8-soft-line);
+ box-shadow:0 1px 0 #ffffff35 inset,0 14px 28px -17px #193c3445;
+}
+#app>.top .top__nav a,#app>.dock a[href]{transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+#app>.top .top__nav a,#app>.top a[href="#/scan"]{border-radius:12px}
+#app>.top .top__nav a[aria-current="page"],#app>.dock a[aria-current="page"]:not(.dock__scan){
+ background:color-mix(in srgb,var(--brand-soft,#dceee0) 84%,var(--surface,#fffdf7));color:var(--brand,#17694a);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand,#17694a) 23%,transparent);
+}
+#app>.top .top__nav a:focus-visible,#app>.top a[href="#/scan"]:focus-visible,#app>.dock a:focus-visible{
+ outline:2px solid var(--fs8-focus);outline-offset:2px;
+}
+@media(min-width:900px){#app>.top{border-radius:18px}}
+@media(max-width:899px){
+ #app>.dock{border-radius:24px}
+ #app>.dock>a:not(.dock__scan){border-radius:14px}
+ #app>.dock .dock__scan>span{box-shadow:0 0 0 2px var(--surface,#fffdf7),0 0 0 4px color-mix(in srgb,var(--brand,#17694a) 55%,transparent),0 4px 11px #0938284a}
+}
+
+/* Keep the home modules in their published order. A quieter check-in puts the existing scan and search in view sooner. */
+#view>.fs98-hub{
+ box-sizing:border-box;width:min(1136px,calc(100% - 32px));margin:12px auto 10px;
+ background:var(--fs8-card);border-color:var(--fs8-soft-line);border-radius:18px;box-shadow:var(--fs8-lift)
+}
+#view>.fs98-hub.fs100-welcome{padding:12px clamp(13px,2.1vw,22px)}
+#view>.fs98-hub.fs100-welcome .fs98-head{margin-bottom:6px;gap:6px}
+#view>.fs98-hub.fs100-welcome .fs98-title{font-size:clamp(1.05rem,3.8vw,1.42rem)}
+#view>.fs98-hub.fs100-welcome .fs98-sec{padding-top:7px;margin-top:8px}
+#view>.fs98-hub.fs100-welcome .fs98-more{padding-top:5px;margin-top:7px}
+#view>.fs98-hub.fs100-welcome .fs98-more>summary{min-height:32px}
+#view .page.home .hero21{
+ border-radius:clamp(22px,3vw,34px);border:1px solid #47705b;
+ background:radial-gradient(ellipse at 86% 22%,#24523b 0,transparent 58%),linear-gradient(148deg,#10291f,#0a1d17 67%,#12291c);
+ box-shadow:0 23px 42px -25px #0f332da1;
+}
+#view .page.home .hero21 h1{max-width:13ch;line-height:1.04;font-size:clamp(2.15rem,6.6vw,4.35rem);letter-spacing:-.043em}
+#view .page.home .hero21 h1:after{width:min(11rem,70%);height:3px;margin-top:.72rem;border-radius:20px}
+#view .page.home .hero21 .lead{max-width:44ch;font-size:clamp(.94rem,1.55vw,1.08rem);line-height:1.48;color:#e3eee7}
+#view .page.home .hero21 .scanbox>.btn--mint,#view .page.home .hero21 .scanbox>[data-act="go-scan"],#view .page.home .hero21 .scanbox>[data-act="s:scan"]{
+ min-height:48px;border-radius:14px;color:#0b3023;background:#a0e9c2;
+ border:1px solid #b5f2d1;box-shadow:0 7px 20px -8px #2bdb8c89;
+}
+#view .page.home .hero21 .scanbox>.btn--mint:hover,#view .page.home .hero21 .scanbox>[data-act="go-scan"]:hover{background:#b3f1cd}
+#view .page.home .hero21 .finder{border-radius:14px;border:1px solid #729884;color:#f5fbf6;background:#254739}
+#view .page.home .hero21 .finder input{color:#f5fbf6}
+#view .page.home .hero21 .finder input::placeholder{color:#c3d5cb;opacity:1}
+#view .page.home .hero21 :where(a,button,input):focus-visible{outline:2px solid #9af4c5;outline-offset:3px}
+#view .page.home .home-rest :is(.block,.home-block){min-width:0}
+#view .page.home .home-rest :is(.block__title,h2){text-wrap:balance}
+@media(min-width:980px){
+ #view .page.home .hero21{padding-block:clamp(24px,3vw,42px);grid-template-columns:minmax(0,1.13fr) minmax(0,.87fr);gap:clamp(16px,4vw,47px)}
+ #view .page.home .hero21__stage .stg-frame{width:min(245px,100%);height:auto;aspect-ratio:304/640}
+}
+@media(max-width:899px){
+ #view>.fs98-hub{margin:8px auto 3px}
+ #view .page.home .hero21{padding-inline:clamp(15px,4.1vw,25px);padding-block:clamp(16px,4vw,26px);gap:15px}
+ #view .page.home .hero21 h1{font-size:clamp(2.05rem,9vw,3.1rem);max-width:14ch}
+ #view .page.home .hero21 .scanbox{gap:9px}
+}
+html[data-fs104-returning] #view .page.home .hero21 h1{font-size:clamp(1.75rem,6.7vw,2.5rem)}
+
+/* Practical screens: a clear working surface, contrasting controls and an intact feature set. */
+#view .page:has(>#results){max-width:760px}
+#view .page:has(>#results)>.finder{border-radius:17px;border-color:var(--fs8-soft-line);box-shadow:var(--fs8-lift);background:var(--fs8-card)}
+#view .page:has(>#results)>#results>.block{
+ border:1px solid var(--fs8-soft-line);padding:clamp(14px,3vw,23px);border-radius:18px;
+ background:var(--fs8-card);box-shadow:var(--fs8-lift);
+}
+#view .page:has(>#results) .opt,#view .page:has(#rules-title) .opt{
+ min-height:42px;border-radius:12px;border-color:var(--fs8-soft-line);padding-inline:12px;
+}
+#view .page:has(>#results) .opt:hover,#view .page:has(#rules-title) .opt:hover{border-color:var(--brand,#17694a)}
+#view .page:has(#rules-title) .opt:is(.is-on,[aria-pressed="true"]){border-color:var(--brand,#17694a)}
+#view .page:has(#rules-title)>.card,#view .ws-page>.card,#view .page:has(>#results)>#results>.card{
+ background:var(--fs8-card);border-color:var(--fs8-soft-line);box-shadow:var(--fs8-lift);border-radius:18px;
+}
+#view .page:has(#rules-title)>.card[aria-labelledby="rules-title"]{border-inline-start:3px solid var(--brand,#17694a)}
+#view :is(.page:has(>#results),.page:has(#rules-title),.ws-page)>.page__title{
+ font-size:clamp(1.82rem,5.2vw,2.66rem);line-height:1.08;letter-spacing:-.035em;margin-bottom:.6em;
+}
+#view :is(.page:has(>#results),.page:has(#rules-title),.ws-page) :where(a,button,input,summary,select):focus-visible{
+ outline:2px solid var(--fs8-focus);outline-offset:3px
+}
+
+/* If no camera is available, put the existing explanation and manual methods together.
+   Camera preview, decoding, torch and the normal scanner framing are unchanged. */
+#view .scan.no-camera{
+ grid-template-rows:auto auto 1fr;align-content:start;overflow-y:auto;overflow-x:hidden;
+ background:radial-gradient(ellipse at 46% 12%,#214737,transparent 61%),#101f18
+}
+#view .scan.no-camera .scan__hint{
+ position:relative;grid-row:2;inset:auto;transform:none;width:min(520px,calc(100% - 32px));max-width:none;
+ margin:clamp(30px,10vh,92px) auto 10px;text-align:start;padding:13px 15px;line-height:1.52;
+ color:#f8eddd;background:#45392b;border:1px solid #79664a;border-radius:15px;text-shadow:none
+}
+#view .scan.no-camera .scan__panel{
+ grid-row:3;align-self:start;width:min(520px,calc(100% - 32px));max-width:none;gap:12px;
+ padding:13px;margin:0 auto 18px;background:#1a3b2e;border:1px solid #527c66;border-radius:18px;
+}
+#view .scan.no-camera .finder{border-radius:13px}
+#view .scan.no-camera .finder:focus-within{box-shadow:0 0 0 2px #8ad1ab}
+#view .scan.no-camera .scan__alts .btn{border-radius:12px;background:#284c3b;border-color:#789886;min-height:44px}
+#view .scan.no-camera :where(a,button,label,input):focus-visible{outline:2px solid #9ef4c9;outline-offset:3px}
+#view .scan.no-camera .finder input:focus-visible{outline-color:#247960;outline-offset:-2px;border-radius:10px}
+
+/* Calm framing outside the existing report; no selector here targets .hero, .gradecard or their evidence. */
+#view .report__bar>.icon-btn{border-radius:13px;box-shadow:0 1px 4px #14382915}
+#view .report__bar :where(a,button):focus-visible{outline:2px solid var(--fs8-focus);outline-offset:2px}
+#view .report__side>.card,#view .report__side>.fs76-details{
+ border-color:var(--fs8-soft-line);box-shadow:var(--fs8-lift);border-radius:18px
+}
+#view .report__side>section[aria-labelledby="alg-title"]{border-inline-start:3px solid var(--warn,#8a5200)}
+#view .vs2>.vs2__title{font-size:clamp(1.52rem,4.4vw,2.52rem);line-height:1.13;text-wrap:balance}
+#view .fsi-panel{box-shadow:0 15px 34px -23px #09291eab}
+#view .fsi-digest-card{box-shadow:inset 0 1px 0 #ffffff75,0 2px 6px #17312b10}
+#view .fsi-chart{border-color:#c3d4c6}
+#view .fsi-panel :where(a,button,select,input,summary):focus-visible{outline:2px solid var(--fs8-focus);outline-offset:2px}
+#view .fsi-panel .fsi-head :where(a,button):focus-visible{outline-color:#a9f5d0}
+@media(prefers-reduced-motion:reduce){
+ #app>.top .top__nav a,#app>.dock a[href]{transition:none}
+}
