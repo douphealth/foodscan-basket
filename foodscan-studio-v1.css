@@ -54,6 +54,12 @@
 #app>.top :where(a,button):focus-visible,#app>.dock a:focus-visible {
   outline:2px solid #ffe4a3;outline-offset:3px;
 }
+@media (min-width:900px) and (max-width:1080px){
+  #app>.top{gap:clamp(10px,1.8vw,19px);padding-inline:11px}
+  #app>.top .top__nav{gap:2px;min-width:0}
+  #app>.top .top__nav a{font-size:.92rem;padding-inline:clamp(7px,1vw,11px);white-space:nowrap}
+  #app>.top .top__end{gap:7px}
+}
 @media (max-width:899px){
   body:is([data-route="home"],[data-route="search"]) #app>.top {
     box-sizing:border-box;position:relative;display:flex;justify-content:space-between;align-items:center;

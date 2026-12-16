@@ -319,10 +319,11 @@ def retry_in_report(browser, url):
     context.route("**/*", flaky)
     page = context.new_page()
     page.goto(f"{url}#/s/")
+    expect(page.get_by_role("heading", name="Search", exact=True)).to_be_visible()
     page.evaluate("""async ([baseCode,swapCode])=>{
         const {mountImpact}=await import('/swap-impact-ui-v1.mjs');
         const panel=document.createElement('section');
-        panel.id='retry-sample';document.querySelector('#view > .view').append(panel);
+        panel.id='retry-sample';document.querySelector('#view > .view > .page').append(panel);
         await mountImpact(panel,{baseCode,swapCode,local:()=>null,placement:'product'});
     }""", [A, B])
     panel = page.locator("#retry-sample")
