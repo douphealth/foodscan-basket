@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {sugarScale,mergeLabel,confirmedBasis} from '../daily-v98-core.mjs';
-import {nutritionEvidence,scenario,basisOK,confirmImpactBasis,impactTone,impactPeriods,projectionScale} from '../swap-impact-core-v1.mjs';
+import {nutritionEvidence,scenario,basisOK,confirmImpactBasis,impactTone,impactPeriods,projectionScale,impactCounterpoint} from '../swap-impact-core-v1.mjs';
 const p=(barcode,sugars,extra={})=>({barcode,name:'Food '+barcode,brand:'Brand',basis:'g',basisSource:'label',nutrition:{sugars},...extra});
 test('recorded zero wins over estimates; missing values are never zero',()=>{
  const a=nutritionEvidence(p('12345678',0),[p('12345679',10)],()=>true);
@@ -33,9 +33,9 @@ test('integration is lazy, profile guarded, versioned and does not change grade 
  const read=path=>readFile(new URL(path,import.meta.url),'utf8');
  const [daily,ui,sw]=await Promise.all([read('../daily-v98.js'),read('../swap-impact-ui-v1.mjs'),read('../sw.js')]);
  assert.match(daily,/import\('\.\/swap-impact-ui-v1\.mjs'\)/);
- assert.match(daily,/ensureImpactButtons\(view, r\.code\)/);
+ assert.match(daily,/ensureProductImpact\(view, r\.code\)/);
  assert.match(ui,/profileOK\(b\)/);assert.match(ui,/a\.basis!==b\.basis/);
- assert.match(sw,/foodscan-ui6-108\.6\.0/);
+ assert.match(sw,/foodscan-ui7-108\.6\.0/);
 });
 
 test('frontend cache and reload handshake agree without relabelling the API release',async()=>{
@@ -72,8 +72,7 @@ test('unit confirmation requires an explicit unit and never mutates the source r
 test('visual integration serves suggested, pinned and linked pairs, with three accessible periods',async()=>{
  const read=path=>readFile(new URL(path,import.meta.url),'utf8');
  const [daily,ui,css]=await Promise.all([read('../daily-v98.js'),read('../swap-impact-ui-v1.mjs'),read('../daily-v98.css')]);
- assert.match(daily,/const cards = new Map/);assert.match(daily,/!cards\.has\(card\)/);
- assert.match(daily,/IntersectionObserver/);assert.match(daily,/card\.querySelector\(':scope > \.fsi-slot'\)/);
+ assert.match(daily,/IntersectionObserver/);assert.match(daily,/hero\.after\(slot\)/);
  assert.match(ui,/for\(const horizon of \['day','week','month'\]\)/);assert.match(ui,/confirmImpactBasis\(p,unit\)/);
  assert.match(ui,/if\(!profileOK\(a\)\|\|!profileOK\(b\)\)/);
  assert.match(ui,/peers\.addEventListener\('toggle'/);assert.match(css,/\.fsi-periods\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
@@ -142,4 +141,13 @@ test('projection axis is zero-based, readable and fixed for the full selected nu
   const scale=projectionScale(max);assert.ok(scale.top>=max);assert.equal(scale.ticks.at(-1),0);
   assert.ok(scale.ticks.every((value,i)=>!i||scale.ticks[i-1]>value));
  }
+});
+test('a prominent trade-off uses the same scenario, observes missing data and reverses the selected tone',()=>{
+ const make=(key,tone,delta)=>({key,tone,week:{delta}});
+ const rows=[make('sugars','advantage',-37.45),make('saturatedFat','tradeoff',7.35),make('salt','tradeoff',.7),make('fiber','missing',null),make('protein','same',0)];
+ assert.equal(impactCounterpoint(rows,'sugars').row.key,'saturatedFat');
+ assert.equal(impactCounterpoint(rows,'saturatedFat').row.key,'sugars');
+ assert.equal(impactCounterpoint(rows,'sugars').complete,false);
+ assert.equal(impactCounterpoint([rows[0],make('salt','tradeoff',null)],'sugars').row,null);
+ assert.equal(impactCounterpoint([rows[0],make('salt','uncertain',1)],'sugars').row,null);
 });

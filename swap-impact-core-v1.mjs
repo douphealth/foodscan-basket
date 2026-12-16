@@ -73,6 +73,17 @@ export function impactPeriods(a,b,amount,frequency){
  return week.map((row,i)=>({key:row.key,tone:impactTone(row),serving:serving[i],day:day[i],week:row,month:month[i]}));
 }
 
+// Highlight one genuine counterpoint without concluding that either food is healthier.
+const POINT_ORDER = ['sugars','saturatedFat','salt','fiber','protein'];
+export function impactCounterpoint(entries, selected) {
+ const focus=entries.find(x=>x.key===selected);
+ const tone=focus?.tone==='tradeoff'?'advantage':'tradeoff';
+ const valid=x=>x?.tone===tone&&Number.isFinite(x.week?.delta)&&x.week.delta!==0;
+ const row=POINT_ORDER.map(key=>entries.find(x=>x.key===key)).find(x=>x?.key!==selected&&valid(x))||null;
+ const complete=POINT_ORDER.every(key=>entries.some(x=>x.key===key&&x.tone!=='missing'&&x.tone!=='uncertain'));
+ return {tone,row,complete};
+}
+
 // A stable zero-based scale with four human-readable intervals at any period.
 // The selected time marker never changes the scale of the 30-day projection.
 export function projectionScale(maximum){

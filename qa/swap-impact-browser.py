@@ -184,12 +184,64 @@ def run(browser, url):
     context.close()
 
 
+def product_extension(browser, url):
+    """Provide one already-eligible native aisle result; verify the new placement and chart."""
+    context = browser.new_context(viewport={"width": 390, "height": 844},
+                                  service_workers="block", locale="en-GB")
+    context.route("**/*", intercept)
+    page = context.new_page()
+    issues = []
+    page.on("pageerror", lambda err: issues.append(err.stack or str(err)))
+    page.goto(f"{url}#/p/{A}")
+    expect(page.get_by_role("heading", name="Example Cola Classic", exact=True)).to_be_visible()
+    extension = page.locator(".report__main > .hero + .fsi-product-switch")
+    expect(extension.get_by_role("heading", name="What changes if you switch?", exact=True)).to_be_visible()
+    # Wait until the initial native aisle result has settled before injecting
+    # a deterministic, already-ranked candidate for the expected math.
+    extension.scroll_into_view_if_needed()
+    expect(extension.locator('.fsi-panel .fsi-chart')).to_be_visible(timeout=12000)
+    page.evaluate("""code => {
+      const section = document.createElement('section');
+      section.className = 'card--swap';
+      const link = document.createElement('a');
+      link.className = 'swap__link'; link.href = '#/p/'+code; link.textContent = 'Same aisle';
+      section.append(link); document.querySelector('#alt').replaceChildren(section);
+    }""", B)
+    extension.scroll_into_view_if_needed()
+    panel = extension.locator(".fsi-panel")
+    expect(panel.locator(".fsi-chart")).to_be_visible(timeout=9000)
+    expect(panel.locator(".fsi-name")).to_have_text(["Example Cola Classic", "Example Cola Light"])
+    expect(page.locator(".fsi-product-switch")).to_have_count(1)
+    expect(page.locator("#alt .fsi-slot")).to_have_count(0)
+    expect(panel.locator(".fsi-digest-card").first).to_contain_text("175 g less")
+    expect(panel.locator(".fsi-digest-counter")).to_contain_text("0.53 g more")
+    expect(panel.locator(".fsi-early-caution")).to_contain_text("allergens")
+    expect(panel.get_by_role("link", name="Open full comparison", exact=True)).to_have_count(1)
+    panel.locator(".fsi-portion summary").click()
+    panel.locator(".fsi-input").first.fill("500")
+    panel.locator(".fsi-input").nth(1).fill("3")
+    panel.locator('[data-horizon="month"]').press("Enter")
+    expect(panel.locator(".fsi-digest-card").first).to_contain_text("642.86 g less")
+    expect(panel.locator(".fsi-digest-counter")).to_contain_text("1.93 g more")
+    for width in [320, 390, 1200]:
+        page.set_viewport_size({"width":width, "height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert panel.locator(".fsi-digest").evaluate("n => n.scrollWidth <= n.clientWidth + 1")
+    panel.get_by_role("link", name="Open full comparison", exact=True).click()
+    expect(page.locator(".fsi-direct .fsi-panel .fsi-chart")).to_be_visible()
+    assert not issues, issues
+    print("PASS: one in-report swap chart; source pair, risks, input, 320/390/1200px and full comparison")
+    context.close()
+
+
 if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), Static) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         chromium = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
         try:
-            run(chromium, f"http://127.0.0.1:{server.server_port}/")
+            url = f"http://127.0.0.1:{server.server_port}/"
+            run(chromium, url)
+            product_extension(chromium, url)
         finally:
             chromium.close()
             server.shutdown()
