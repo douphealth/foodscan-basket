@@ -90,7 +90,7 @@ test('a shopper who has scanned before finds their foods right under the search 
   assert.match(css, /html\[data-fs104-returning\] \.page\.home > \.daily21 \{ order: -1; \}/);
   assert.match(css, /\.top21 > \.trustrow, html\[data-fs104-returning\] \.page\.home > \.top21 > \.gutf-ribbon \{ order: 0; \}/, 'the trust row and the articles stay above the footer');
   // every rule of the new order is scoped to the flag, so nothing changes for a first visit
-  const block = css.slice(css.indexOf('/* 104: a shopper who has scanned before')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const block = css.slice(css.indexOf('/* 104: a shopper who has scanned before'), css.indexOf('/* Swap Lab: scoped')).replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...block.matchAll(/([^{}]+)\{[^{}]*\}/g)].map(m => m[1].trim()).filter(sel => /\.home|\.top21|\.daily21/.test(sel));
   assert.ok(rules.length >= 6);
   for (const rule of rules) for (const sel of rule.split(',')) assert.match(sel, /html\[data-fs104-returning\]/, sel.trim());

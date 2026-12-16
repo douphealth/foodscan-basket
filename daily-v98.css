@@ -676,7 +676,7 @@ html[data-fs104-returning] #view .page.home .hero21 h1{font-size:clamp(1.75rem,6
 /* Calm framing outside the existing report; no selector here targets .hero, .gradecard or their evidence. */
 #view .report__bar>.icon-btn{border-radius:13px;box-shadow:0 1px 4px #14382915}
 #view .report__bar :where(a,button):focus-visible{outline:2px solid var(--fs8-focus);outline-offset:2px}
-#view .report__main>.fs98-trust,#view .report__side>.card,#view .report__side>.fs76-details{
+#view .report__side>.card,#view .report__side>.fs76-details{
  border-color:var(--fs8-soft-line);box-shadow:var(--fs8-lift);border-radius:18px
 }
 #view .report__side>section[aria-labelledby="alg-title"]{border-inline-start:3px solid var(--warn,#8a5200)}
