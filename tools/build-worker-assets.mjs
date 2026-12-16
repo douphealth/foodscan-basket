@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const dest = join(root, '.worker-assets');
 const temporary = dest + '.stage';
 const publicFiles = [
-  '_headers','404.css','404.html','battle-ui.js','daily-v98-core.mjs','daily-v98.css','daily-v98.js','foodscan-journey-v1.mjs','foodscan-journey-v1.css','fridge-core.mjs',
+  '_headers','404.css','404.html','battle-ui.js','daily-v98-core.mjs','daily-v98.css','daily-v98.js','fridge-core.mjs',
   'growth-ui.css','growth-ui.js','icon-192.png','icon-512.png','icon-maskable-512.png','icon.svg','index.html','llms.txt',
   'manifest.webmanifest','market-hint-v71.js','og.png','public-catalog.css','public-catalog.js','robots.txt',
   'sitemap-pages.xml','sitemap-products.xml','sitemap.xml','sw.js','swap-impact-core-v1.mjs','swap-impact-ui-v1.mjs','ui-v80.css'

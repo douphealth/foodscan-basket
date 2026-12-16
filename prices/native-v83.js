@@ -407,8 +407,6 @@ function stripHTML0(code, r) {
 /** Where the strip goes: inside the grade card, under the A–E scale (else the points row, else the verdict), so it is the
  *  next thing read after the grade. Falls back to under the product name when a layout has no grade card. */
 function anchorOf(hero) {
-  const priceDetails = hero.closest('.fsj-report')?.querySelector('.fsj-fold[data-group=price] > .fsj-fold-body');
-  if (priceDetails) return {parent:priceDetails,before:null};
   const card = hero.querySelector('article.gradecard, .gradecard');
   if (card) { const a = card.querySelector(':scope > .snip__scale') || card.querySelector(':scope > .snip__score') || card.querySelector(':scope > .snip__core');
     if (a) return {parent: card, after: a};
@@ -665,7 +663,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
  * different build, the page reloads itself if it is in the background or idle on a non-input route; otherwise it shows a
  * small refresh bar so a scan or typing is never interrupted. */
 // Match the frontend service-worker cache revision, not the API release alone.
-export const BUILD = 'foodscan-ui5-108.6.0';
+export const BUILD = 'foodscan-ui6-108.6.0';
 function updateBar() {
   if (document.querySelector('.fp75-update')) return;
   const bar = document.createElement('div'); bar.className = 'fp75-update'; bar.setAttribute('role', 'status');

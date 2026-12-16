@@ -106,7 +106,7 @@ function ensure() {
   let sec = view.querySelector(`.fs88[data-code="${code}"]`);
   const key = [lang(), entry.res.ok ? entry.res.swaps.length : entry.res.reason].join(':');
   if (!sec) { sec = document.createElement('section'); sec.className = 'card fs88'; sec.dataset.code = code; }
-  if (anchor.previousElementSibling !== sec && !sec.closest('.fsj-fold[data-group=catalogue]')) anchor.before(sec);
+  if (anchor.previousElementSibling !== sec) anchor.before(sec);
   if (sec.dataset.key !== key) {
     sec.dataset.key = key; sec.innerHTML = html(entry); sec.setAttribute('aria-label', tx('eyebrow'));
     // a photo that does not load leaves the leaf icon (inline onerror handlers are blocked by the page's security policy)

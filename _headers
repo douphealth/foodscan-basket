@@ -87,10 +87,3 @@ https://:version.:project.pages.dev/*
 /swap-impact-*.mjs
   Content-Type: text/javascript; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
-
-/foodscan-journey-v1.mjs
-  Content-Type: text/javascript; charset=utf-8
-  Cache-Control: public, max-age=0, must-revalidate
-
-/foodscan-journey-v1.css
-  Cache-Control: public, max-age=0, must-revalidate
