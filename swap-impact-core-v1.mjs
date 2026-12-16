@@ -1,14 +1,16 @@
 /* Equal-quantity scenario, not a recommendation, intake log, or medical assessment. */
+import {confirmedBasis} from './daily-v98-core.mjs';
 export const METRICS = Object.freeze([
-  ['kcal','Energy','Ενέργεια','kcal'],['sugars','Sugars','Σάκχαρα','g'],
+  ['kcal','Energy','Ενέργεια','kcal'],['sugars','Total sugars','Συνολικά σάκχαρα','g'],
   ['saturatedFat','Saturated fat','Κορεσμένα λιπαρά','g'],['salt','Salt','Αλάτι','g'],
   ['protein','Protein','Πρωτεΐνη','g'],['fiber','Fibre','Φυτικές ίνες','g'],
   ['fat','Fat','Λιπαρά','g'],['carbohydrates','Carbohydrates','Υδατάνθρακες','g']
 ]);
 const finite=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
+const plausible=(key,v,basis)=>finite(v)&&v<=(key==='kcal'?1000:basis==='ml'?150:100);
 const bounds=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const code=p=>String(p?.barcode||'').padStart(14,'0');
-export const basisOK=p=>['g','ml'].includes(p?.basis)&&Boolean(p.basisSource)&&p.basisSource!=='assumed'&&!p.partial;
+export const basisOK=confirmedBasis;
 export const reportedOK=p=>basisOK(p)&&!p.nutritionEstimated&&!p.nutritionInvalid&&Boolean(p.nutrition);
 const quantile=(a,q)=>{const i=(a.length-1)*q,lo=Math.floor(i),hi=Math.ceil(i);return a[lo]+(a[hi]-a[lo])*(i-lo);};
 export function nutritionEvidence(p,peers=[],eligible=()=>false){
@@ -23,20 +25,24 @@ export function nutritionEvidence(p,peers=[],eligible=()=>false){
  }
  for(const [key] of METRICS){
   const v=p?.nutrition?.[key];
-  if(reportedOK(p)&&finite(v)){out[key]={value:v,lo:v,hi:v,kind:p.provenance==='local'?'label':p.labelPhoto?'mixed':p.impactBasisConfirmed?'confirmed':'reported',peers:[]};continue;}
-  const sources=candidates.filter(q=>finite(q.nutrition[key])).slice(0,12);
+  if(reportedOK(p)&&plausible(key,v,p.basis)){
+   const kind=p.provenance==='local'||p.labelFields?.includes(key)?'label':p.labelPhoto&&!p.labelFields?'mixed':p.impactBasisConfirmed?'confirmed':'reported';
+   out[key]={basis:p.basis,value:v,lo:v,hi:v,kind,peers:[]};
+   continue;
+  }
+  const sources=candidates.filter(q=>plausible(key,q.nutrition[key],q.basis)).slice(0,12);
   if(sources.length<3){out[key]=null;continue;}
   const values=sources.map(q=>q.nutrition[key]).sort((a,b)=>a-b);
-  out[key]={value:quantile(values,.5),lo:quantile(values,.1),hi:quantile(values,.9),kind:'estimated',peers:sources.map(q=>({code:String(q.barcode),name:String(q.name||q.barcode),value:q.nutrition[key],date:q.sourceModified||q.catalogueSnapshot?.exportedAt||null}))};
+  out[key]={basis:p.basis,value:quantile(values,.5),lo:quantile(values,.1),hi:quantile(values,.9),kind:'estimated',peers:sources.map(q=>({code:String(q.barcode),name:String(q.name||q.barcode),value:q.nutrition[key],date:q.sourceModified||q.catalogueSnapshot?.exportedAt||null}))};
  }
  return out;
 }
 export function scenario(a,b,amount,frequency,horizon='serving'){
- if(!bounds(amount,1,1000)||!bounds(frequency,1,21)||!['serving','week','month'].includes(horizon))return [];
- const factor=amount/100*(horizon==='serving'?1:horizon==='week'?frequency:frequency*30/7);
+ if(!bounds(amount,1,1000)||!Number.isInteger(frequency)||!bounds(frequency,1,21)||!['serving','day','week','month'].includes(horizon))return [];
+ const factor=amount/100*(horizon==='serving'?1:horizon==='day'?frequency/7:horizon==='week'?frequency:frequency*30/7);
  return METRICS.map(([key])=>{
   const x=a?.[key],y=b?.[key];
-  if(!x||!y||![x.value,y.value,x.lo,x.hi,y.lo,y.hi].every(finite))return {key,a:x||null,b:y||null,delta:null,factor};
+  if(!x||!y||x.basis!==y.basis||!['g','ml'].includes(x.basis)||![x.value,y.value,x.lo,x.hi,y.lo,y.hi].every(v=>plausible(key,v,x.basis))||x.lo>x.value||x.hi<x.value||y.lo>y.value||y.hi<y.value)return {key,a:x||null,b:y||null,delta:null,factor};
   return {key,a:x,b:y,delta:(y.value-x.value)*factor,lo:(y.lo-x.hi)*factor,hi:(y.hi-x.lo)*factor,estimated:x.kind==='estimated'||y.kind==='estimated',factor};
  });
 }
@@ -61,7 +67,8 @@ export function impactTone(row){
 }
 export function impactPeriods(a,b,amount,frequency){
  const serving=scenario(a,b,amount,frequency,'serving');
+ const day=scenario(a,b,amount,frequency,'day');
  const week=scenario(a,b,amount,frequency,'week');
  const month=scenario(a,b,amount,frequency,'month');
- return week.map((row,i)=>({key:row.key,tone:impactTone(row),serving:serving[i],week:row,month:month[i]}));
+ return week.map((row,i)=>({key:row.key,tone:impactTone(row),serving:serving[i],day:day[i],week:row,month:month[i]}));
 }

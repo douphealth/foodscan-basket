@@ -91,6 +91,16 @@ function ensure() {
   document.querySelectorAll('.fs88').forEach(n => { if (n.dataset.code !== code) n.remove(); });
   if (!code || !view) return;
   const anchor = view.querySelector('.card--swap'); if (!anchor) return; // the product page has rendered its comparison area
+  // This compact grade index has no ingredient evidence. It cannot satisfy
+  // hard dietary or allergen rules; leave the app's checked options visible.
+  let restricted = true;
+  try {
+    const profile = JSON.parse(localStorage.getItem('fs13:profile') || '{}');
+    restricted = !!(profile.avoids?.length || profile.diet && profile.diet !== 'none');
+  } catch {}
+  if (restricted) {
+    view.querySelector('.fs88')?.remove(); anchor.removeAttribute('data-fs88-hidden'); return;
+  }
   if (!results.has(code)) { compute(code); return; }
   const entry = results.get(code); if (entry.state !== 'ready' || !entry.res || entry.res.reason === 'exempt' || entry.res.reason === 'unavailable' || entry.res.reason === 'nothing-to-match') return;
   let sec = view.querySelector(`.fs88[data-code="${code}"]`);
@@ -111,6 +121,6 @@ function schedule() { if (!timer) timer = setTimeout(() => { timer = 0; ensure()
 function start() {
   const host = document.getElementById('app');
   if (host) new MutationObserver(schedule).observe(host, { childList: true, subtree: true });
-  addEventListener('hashchange', schedule); addEventListener('popstate', schedule); schedule();
+  addEventListener('hashchange', schedule); addEventListener('popstate', schedule); addEventListener('storage', schedule); schedule();
 }
 if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start(); }

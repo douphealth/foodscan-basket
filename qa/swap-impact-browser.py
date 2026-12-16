@@ -1,0 +1,162 @@
+"""Optional UX regression: python qa/swap-impact-browser.py with Playwright + Chromium.
+No external requests. The browser uses a clean context and synthetic, unbranded records.
+"""
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+from threading import Thread
+import time
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+A, B, C = "2000000000015", "2000000000022", "2000000000039"
+
+
+class Static(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=ROOT, **kwargs)
+
+    def log_message(self, *_):
+        pass
+
+
+def drink(code, name, sugars, salt):
+    return {
+        "code": code, "product_name": name, "brands": "Example",
+        "categories_tags": ["en:beverages", "en:sodas", "en:colas"],
+        "nutrition_data_per": "100ml", "serving_size": "250 ml", "quantity": "500 ml",
+        "last_modified_t": int(time.time()) - 86400,
+        "ingredients_text": "Carbonated water, sugar, citric acid, natural flavour",
+        "nutriments": {
+            "energy-kcal_100g": sugars * 4, "carbohydrates_100g": sugars,
+            "sugars_100g": sugars, "salt_100g": salt, "fat_100g": 0,
+            "saturated-fat_100g": 0, "proteins_100g": 0
+        },
+    }
+
+
+products = {
+    A: drink(A, "Example Cola Classic", 12, .01),
+    B: drink(B, "Example Cola Light", 2, .04),
+    C: drink(C, "Example Cola Zero", 0, .02),
+}
+products[C]["ingredients_text"] = "Ingredients: water, milk"
+products[C]["allergens_tags"] = ["en:milk"]
+lookups, errors = [], []
+
+
+def intercept(route):
+    url = urlparse(route.request.url)
+    if url.hostname != "127.0.0.1":
+        return route.abort()
+    if url.path.startswith("/api/product/"):
+        code = url.path.split("/")[-1]
+        lookups.append(code)
+        if code not in products:
+            return route.fulfill(status=404, json={"status": 0})
+        return route.fulfill(json={
+            "status": 1, "product": products[code], "fetchedAt": round(time.time() * 1000)
+        })
+    if url.path.startswith("/api/"):
+        return route.fulfill(json={"items": [], "products": []})
+    if url.path.startswith("/compare/"):
+        return route.fulfill(path=ROOT / "index.html", content_type="text/html")
+    return route.continue_()
+
+
+def verify_panel(page, panel):
+    expect(panel.locator(".fsi-graph")).to_be_visible()
+    expect(panel.locator(".fsi-level")).to_have_text(["High", "Low"])
+    amount, times = panel.locator("input").all()
+    expect(amount).to_have_value("250")
+    amount.fill("500")
+    times.fill("3")
+    expect(panel.locator(".fsi-delta")).to_have_text(["21.43 g", "150 g", "642.86 g"])
+    expect(panel.locator(".fsi-metric-foot")).to_contain_text("50 g less")
+    expect(panel.locator(".fsi-tone-tradeoff")).to_contain_text("1.93 g more")
+    for width in [320, 390, 1040]:
+        page.set_viewport_size({"width": width, "height": 850})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert panel.evaluate("""p => [...p.querySelectorAll('input, button, .fsi-graph, .fsi-axis span, .fsi-sugars, .fsi-periods')]
+            .every(e => e.scrollWidth <= e.clientWidth+1 && e.getBoundingClientRect().right <= innerWidth+1)""")
+        assert panel.locator(".fsi-title").evaluate("e => e.offsetHeight > 10")
+    week = panel.locator('[data-horizon="week"]')
+    week.focus()
+    week.press("Space")
+    expect(week).to_be_focused()
+    expect(week).to_have_attribute("aria-pressed", "true")
+    expect(panel.locator(".fsi-legend-row strong")).to_have_text(["180 g", "30 g"])
+    panel.locator(".fsi-choose").select_option("salt")
+    expect(panel.locator(".fsi-live")).to_contain_text("0.45 g more")
+    panel.locator(".fsi-reverse").click()
+    expect(panel.locator(".fsi-live")).to_contain_text("0.45 g less")
+    panel.locator(".fsi-choose").select_option("sugars")
+    expect(panel.locator(".fsi-live")).to_contain_text("150 g more")
+    panel.locator(".fsi-input").nth(1).fill("2.5")
+    expect(panel.locator(".fsi-graph")).to_be_hidden()
+    expect(panel.locator(".fsi-status")).to_contain_text("whole occasions")
+    panel.locator(".fsi-input").nth(1).fill("7")
+    expect(panel.locator(".fsi-graph")).to_be_visible()
+    assert "undefined" not in panel.inner_text()
+
+
+def run(browser, url):
+    context = browser.new_context(viewport={"width": 390, "height": 844},
+                                  service_workers="block", locale="en-GB")
+    context.route("**/*", intercept)
+    page = context.new_page()
+    page.on("pageerror", lambda err: errors.append(err.stack or str(err)))
+    page.goto(f"{url}#/compare/{A}/{B}")
+    panel = page.locator(".fsi-direct .fsi-panel")
+    verify_panel(page, panel)
+    assert sorted(lookups) == [A, B], lookups
+    print("PASS: direct compare, no redundant lookups, 320/390/1040, keyboard and reverse")
+    page.goto(f"{url}compare/{A}/{B}")
+    expect(panel.locator(".fsi-graph")).to_be_visible()
+    page.set_viewport_size({"width": 320, "height": 740})
+    page.evaluate("""pins => {
+       localStorage.setItem('foodscan:compare:v98', JSON.stringify(pins));
+       dispatchEvent(new StorageEvent('storage', {key:'foodscan:compare:v98'}));
+    }""", [{"barcode": code, "name": item["product_name"]} for code, item in products.items()])
+    page.locator("[data-fs98-open-cmp]").click()
+    modal = page.locator("#fs98-modal")
+    expect(modal.locator(".fsi-graph")).to_be_visible()
+    modal.locator(".fsi-pairs").select_option(index=2)
+    expect(modal.locator(".fsi-name")).to_have_text(["Example Cola Light", "Example Cola Zero"])
+    expect(modal.locator(".fsi-legend-row strong").last).to_have_text("0 g")
+    assert modal.locator(".fs98-modal__box").evaluate("b=>b.scrollWidth <= b.clientWidth+1")
+    page.keyboard.press("Escape")
+    expect(modal).to_be_hidden()
+    expect(page.locator("[data-fs98-open-cmp]")).to_be_focused()
+    print("PASS: shared path, three pins, zero and modal focus")
+    page.goto(f"{url}#/compare/{A}/{C}")
+    expect(panel.locator(".fsi-graph")).to_be_visible()
+    page.evaluate("""() => {
+       localStorage.setItem('fs13:profile', JSON.stringify({avoids:['milk'],language:'en'}));
+       dispatchEvent(new StorageEvent('storage', {key:'fs13:profile'}));
+    }""")
+    expect(panel).to_contain_text("comparison is withheld")
+    expect(panel.locator(".fsi-graph")).to_have_count(0)
+    page.evaluate("""() => {
+       localStorage.setItem('fs13:profile', JSON.stringify({language:'el'}));
+       dispatchEvent(new StorageEvent('storage', {key:'fs13:profile'}));
+    }""")
+    expect(panel.locator(".fsi-graph")).to_be_visible()
+    expect(panel.locator(".fsi-title")).to_contain_text("Τι αλλάζει")
+    assert "undefined" not in panel.inner_text()
+    print("PASS: profile change blocks dairy, Greek rendering")
+    assert not errors, errors
+    context.close()
+
+
+if __name__ == "__main__":
+    with ThreadingHTTPServer(("127.0.0.1", 0), Static) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        chromium = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
+        try:
+            run(chromium, f"http://127.0.0.1:{server.server_port}/")
+        finally:
+            chromium.close()
+            server.shutdown()
