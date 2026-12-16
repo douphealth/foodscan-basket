@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "foodscan-basket",
+  "main": "_worker.js",
+  "compatibility_date": "2026-12-16",
+  "keep_vars": true,
+  "build": {
+    "command": "node build.mjs --check && node tools/build-worker-assets.mjs"
+  },
+  "assets": {
+    "directory": "./.worker-assets",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/",
+      "/index.html",
+      "/api/*",
+      "/p/*",
+      "/compare/*",
+      "/demo",
+      "/demo/",
+      "/demo/index.html",
+      "/how",
+      "/how/",
+      "/how/index.html",
+      "/robots.txt",
+      "/llms.txt",
+      "/manifest.webmanifest",
+      "/sitemap*",
+      "/products/*",
+      "/scorecards/*",
+      "/battles/*",
+      "/challenge",
+      "/battle-cards/*",
+      "/prices/service/*",
+      "/ingest",
+      "/ingest/*"
+    ]
+  }
+}
