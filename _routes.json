@@ -51,8 +51,6 @@
     "/pricing-src/*",
     "/release-qa/prices/*",
     "/swap-impact-core-v1.mjs",
-    "/swap-impact-ui-v1.mjs",
-    "/foodscan-journey-v1.mjs",
-    "/foodscan-journey-v1.css"
+    "/swap-impact-ui-v1.mjs"
   ]
 }

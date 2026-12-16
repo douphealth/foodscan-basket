@@ -3,7 +3,6 @@
  * Local-first: everything stays in this browser's localStorage, no tracking, no network. English and Greek.
  * Logic (and what was checked) lives in daily-v98-core.mjs; this file only draws it.
  * Uses the same engine module as the app (domain-v111.mjs), so grades match and the app's own translated messages are reused. */
-import { completeJourneyComparison, simplifyJourney } from './foodscan-journey-v1.mjs';
 import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v111.mjs';
 import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
@@ -384,9 +383,6 @@ function routeInfo() {
   if (m) return { page: 'product', code: m[1] };
   const pair = h.match(/^\/compare\/(\d{8,14})\/(\d{8,14})\/?$/);
   if (pair) return { page: 'compare', code: pair[1], to: pair[2] };
-  if (/^\/s(?:\/|$)/.test(h)) return { page: 'search', code: '' };
-  if (/^\/me\/?$/.test(h)) return { page: 'settings', code: '' };
-  if (/^\/(?:choices|foods)\/?$/.test(h)) return { page: 'choices', code: '' };
   if (/^\/scan\/?$/.test(h)) return { page: 'scan', code: '' };
   if (h === '/' || h === '' || h === '/index.html') return { page: 'home', code: '' };
   return { page: 'other', code: '' };
@@ -684,7 +680,7 @@ function renderProductTrust(view, code) {
     const number = aud.n.sugars.toLocaleString(el ? 'el' : 'en', { maximumFractionDigits: 3 });
     const text = number + (el ? ' g συνολικά σάκχαρα ανά 100 ' : ' g total sugars per 100 ') + unit;
     checks.push({ tone: scale?.level === 'high' ? 'warn' : scale?.level === 'low' ? 'good' : 'soft',
-      text: scale ? level[scale.level] + ' · ' + text : text, sugarValue: true, sugarSource: !!scale });
+      text: scale ? level[scale.level] + ' · ' + text : text, sugarSource: !!scale });
   }
   if (aud.n.salt != null) checks.push({ tone: aud.n.salt > 1.5 ? 'warn' : 'good', text: t.ctxSalt(r1(aud.n.salt), Math.round((aud.n.salt / 5) * 100), unit) });
   if ([1, 2, 3, 4].includes(Number(p.nova))) checks.push({ tone: Number(p.nova) === 4 ? 'warn' : 'good', text: t.ctxNova(Number(p.nova)) });
@@ -706,7 +702,6 @@ function renderProductTrust(view, code) {
     const hero = anchor.querySelector('.hero'); if (hero) hero.after(card); else anchor.prepend(card);
   }
   card.setAttribute('aria-label', t.trustEye);
-  card.dataset.fsjSugar = checks.find(c => c.sugarValue)?.text || '';
   paint(card, `
     <div class="fs98-head">
       <div><p class="fs98-eyebrow">${esc(t.trustEye)}</p><p class="fs98-sub">${esc(desc)}</p></div>
@@ -939,13 +934,15 @@ function ensureCompareImpact(view, { code, to }) {
   anchor.after(slot); loadImpact(slot, code, to);
 }
 
-/* Product impact charts open on demand; the dedicated comparison stays immediate. */
-let impactRoute = '', impactOpen = new Set();
+/* One full-width impact panel per alternative CARD, not one per link.
+ * Automatically reveal only the first visible comparison; other cards are on demand. */
+let impactRoute = '', impactAuto = false, impactOpen = new Set(), impactWatch = null;
 const impactKey = (card, to) => (card.closest('.card--swap') ? 'options:' : card.closest('.fs98-trust') ? 'priority:' : 'swaps:') + gtin14(to);
 function ensureImpactButtons(view, code) {
   if (!view || !code) return;
   if (impactRoute !== code) {
-    impactRoute = code; impactOpen = new Set();
+    impactWatch?.disconnect(); impactWatch = null;
+    impactRoute = code; impactAuto = false; impactOpen = new Set();
   }
   const selector = 'a.fs88__item[href*="#/p/"], .card--swap a[href*="#/p/"], .fs98-trust a[data-fsi-candidate]';
   const cards = new Map();
@@ -956,11 +953,12 @@ function ensureImpactButtons(view, code) {
     if (card?.matches('a')) card = card.parentElement;
     if (card && !cards.has(card)) cards.set(card, to);
   }
+  let first = null;
   for (const [card,to] of cards) {
     const key = impactKey(card,to);
     let slot = card.querySelector(':scope > .fsi-slot');
     if (slot && slot.dataset.key !== key) { slot.remove(); slot = null; }
-    if (slot) continue;
+    if (slot) { if (!first && !card.closest('.fs98-trust')) first = slot; continue; }
     // Remove controls left by the former link-based integration.
     for (const obsolete of card.querySelectorAll('.fsi-open,.fsi-panel')) if (!obsolete.closest('.fsi-slot')) obsolete.remove();
     slot = document.createElement('div'); slot.className = 'fsi-slot'; slot.dataset.key = key;
@@ -981,21 +979,36 @@ function ensureImpactButtons(view, code) {
       impactOpen.add(key); setButton(true);
       await loadImpact(slot, code, to);
     };
+    slot._fsiOpen = open;
     button.addEventListener('click', () => {
+      impactAuto = true; impactWatch?.disconnect(); impactWatch = null;
       if (button.getAttribute('aria-expanded') === 'true') { impactOpen.delete(key); slot.querySelector('.fsi-panel')?.remove(); setButton(false); }
       else open();
     });
     if (impactOpen.has(key)) open();
+    if (!first && !card.closest('.fs98-trust')) first = slot;
   }
-
+  if (!impactAuto && first && first._fsiOpen) {
+    if (typeof IntersectionObserver !== 'undefined') {
+      if (impactWatch?._target !== first) {
+        impactWatch?.disconnect();
+        impactWatch = new IntersectionObserver(entries => {
+          if (!entries.some(e => e.isIntersecting) || impactAuto || !first.isConnected || routeInfo().code !== code) return;
+          impactAuto = true; impactWatch?.disconnect(); impactWatch = null; first._fsiOpen();
+        }, {threshold:0.1});
+        impactWatch._target = first; impactWatch.observe(first);
+      }
+    } else { impactAuto = true; first._fsiOpen(); }
+  }
 }
 
 function refreshImpactContext(view) {
   const labels = labelKeys();
   const impactContext = [lang(), readSig('fs13:profile'), ...[...labels.values()].map(k => k + ':' + readSig(k))].join('|');
   if (lastImpactContext !== impactContext) {
-    lastImpactContext = impactContext; closeModal();
+    lastImpactContext = impactContext; closeModal(); impactWatch?.disconnect(); impactWatch = null;
     view.querySelectorAll('.fsi-slot').forEach(slot => slot.remove());
+    impactAuto = false;
   }
   return labels;
 }
@@ -1003,17 +1016,14 @@ function refreshImpactContext(view) {
 function sync() {
   const view = document.getElementById('view');
   if (!view) return;
-  const r = routeInfo();
-  if (completeJourneyComparison(r.page,r.code)) return;
-  const where = `${r.page}:${r.code}:${r.to || ''}`;
-  if (where !== lastWhere) { lastWhere = where; impactRoute = ''; impactOpen = new Set(); picker = null; trustRetry = 0; closeModal(); }   // the amounts row and the compare dialog belong to one page: leaving it closes them
+  const r = routeInfo(), where = `${r.page}:${r.code}:${r.to || ''}`;
+  if (where !== lastWhere) { lastWhere = where; impactWatch?.disconnect(); impactWatch = null; impactRoute = ''; impactAuto = false; impactOpen = new Set(); picker = null; trustRetry = 0; closeModal(); }   // the amounts row and the compare dialog belong to one page: leaving it closes them
   if (r.page === 'scan') {
     // Do not parse history, enumerate label storage, check prices or render
     // overlays while the camera is decoding frames. Pinned products stay saved.
     lastKey = where;
     const tray = document.getElementById('fs98-tray'); if (tray) tray.hidden = true;
     view.querySelectorAll('.fs98-hub, .fs98-trust').forEach(n => n.remove());
-    simplifyJourney(view, r.page, document.documentElement.lang || 'en');
     maybeWarmReport();
     return;
   }
@@ -1024,13 +1034,12 @@ function sync() {
   const qk = r.page === 'product' ? globalThis.__fs85quick?.get(r.code) : null;
   const mk = marketNow(), key = [r.page, r.code, lang(), `${mk.code}:${mk.source}:${mk.suggest || ''}`, readSig(PORTION_KEY), recordsKey(currentLabels), readSig('fs591:source-snapshots'), readSig('fs13:profile'), priorityDepsVersion, readSig(DAILY_KEY), readSig(LENS_KEY), readSig(COMPARE_KEY), readSig(LIST_KEY), priceVersion, qk ? `${qk.kind}:${qk.state}` : '', todayKey()].join('\u0001');
   const present = r.page === 'home' ? !!view.querySelector('.fs98-hub') : r.page === 'product' ? !!view.querySelector('.fs98-trust') : true;
-  if (key === lastKey && present) { simplifyJourney(view, r.page, document.documentElement.lang || 'en'); return; }
+  if (key === lastKey && present) return;
   lastKey = key;
   if (r.page === 'home') { view.querySelectorAll('.fs98-trust').forEach(n => n.remove()); renderHub(view); }
   else if (r.page === 'product' && r.code) { view.querySelectorAll('.fs98-hub').forEach(n => n.remove()); renderProductTrust(view, r.code); ensureImpactButtons(view, r.code); }
   else view.querySelectorAll('.fs98-hub, .fs98-trust').forEach(n => n.remove());
   renderTray();
-  simplifyJourney(view, r.page, document.documentElement.lang || 'en');
 }
 
 let timer = 0;
