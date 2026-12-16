@@ -1,5 +1,5 @@
 /* Lazy product swap simulator. Uses existing sources; never changes grades or allergy decisions. */
-import {METRICS,basisOK,reportedOK,nutritionEvidence,impactPeriods,confirmImpactBasis,projectionScale} from './swap-impact-core-v1.mjs';
+import {METRICS,basisOK,reportedOK,nutritionEvidence,impactPeriods,impactCounterpoint,confirmImpactBasis,projectionScale} from './swap-impact-core-v1.mjs';
 import {SUGAR_SOURCE,sugarScale} from './daily-v98-core.mjs';
 import {parseProduct,dataQuality,validBarcode,ns23Kinds,photoSet} from './assets/domain-v111.mjs';
 import {compatibleFoods,discoveryFamily,sourceEvidenceIssues} from './assets/comparison-guards-v111.mjs';
@@ -18,7 +18,10 @@ const E={
   missing:'Not available',
   note:'Reported means recorded in the source, not laboratory verified. Estimates use the median of at least three similar products; ranges show their middle 80%, not a guaranteed bound. Missing data is never treated as zero.',
   allergy:'Always check the package and allergens. Estimates never establish allergen or dietary suitability.',
-  updated:'Updated',
+  updated:'Record updated',
+  snapshot:'Catalogue snapshot',
+  caution:'Check both packs for ingredients and allergens. Less sugar does not mean a product fits your diet.',
+  counterMissing:'Some priority nutrients are missing or uncertain.', full:'Open full comparison',
   unknown:'date unavailable',
 };
 const G={
@@ -31,7 +34,10 @@ const G={
   missing:'Μη διαθέσιμη',
   note:'Καταγεγραμμένη σημαίνει τιμή της πηγής, όχι εργαστηριακά επαληθευμένη. Οι εκτιμήσεις είναι διάμεσοι τουλάχιστον τριών παρόμοιων προϊόντων· το εύρος δείχνει το μεσαίο 80%, όχι εγγυημένα όρια. Τα ελλιπή στοιχεία δεν υπολογίζονται ως μηδέν.',
   allergy:'Έλεγξε τη συσκευασία και τα αλλεργιογόνα. Οι εκτιμήσεις δεν επιβεβαιώνουν αλλεργιογόνα ή διατροφική καταλληλότητα.',
-  updated:'Ενημέρωση',
+  updated:'Ενημέρωση εγγραφής',
+  snapshot:'Στιγμιότυπο καταλόγου',
+  caution:'Έλεγξε συστατικά και αλλεργιογόνα και στις δύο συσκευασίες. Λιγότερα σάκχαρα δεν σημαίνει ότι το προϊόν ταιριάζει στη διατροφή σου.',
+  counterMissing:'Κάποια θρεπτικά στοιχεία λείπουν ή δεν είναι βέβαια.', full:'Άνοιξε την πλήρη σύγκριση',
   unknown:'άγνωστη ημερομηνία',
 };
 const el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x;};
@@ -320,8 +326,8 @@ function labSymbol(){
  }
  return icon;
 }
-export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,language='en'}){
- const greek=language==='el', t=greek?G:E, v=V[greek?'el':'en'], w=words[greek?'el':'en'], u=Studio[greek?'el':'en'], locale=greek?'el-GR':'en-GB';
+export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,placement='compare',language='en'}){
+ const inline=placement==='product', greek=language==='el', t=greek?G:E, v=V[greek?'el':'en'], w=words[greek?'el':'en'], u=Studio[greek?'el':'en'], locale=greek?'el-GR':'en-GB';
  const numbers=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
  const labelNumbers=new Intl.NumberFormat(locale,{maximumFractionDigits:5});
  const axisFormat=new Intl.NumberFormat(locale,{maximumSignificantDigits:3,notation:'compact'});
@@ -338,7 +344,10 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
  };
  const diff=row=>row.delta===0?w.same:fmt(Math.abs(row.delta))+' '+unitOf(row.key)+' '+(row.delta<0?w.less:w.more);
  panel.replaceChildren();panel.setAttribute('aria-label',w.title);
- const status=el('p','fsi-status',t.loading);status.setAttribute('role','status');panel.append(status);
+ panel.classList.toggle('fsi-inline',inline);
+ const status=el('p','fsi-status',t.loading);status.setAttribute('role','status');
+ if(inline)panel.append(el('h3','fsi-title',w.title));
+ panel.append(status);
  let rawA,rawB,a,b,amount,frequency=7,selected='sugars',period='week',edited=false;
  try{
   [rawA,rawB]=await Promise.all([getProduct(baseCode,local),getProduct(swapCode,local)]);
@@ -357,9 +366,10 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
     const info=add(el('div','fsi-product-text'),el('small','fsi-kicker',label),el('strong','fsi-name',p.name||p.barcode));
     if(p.provenance!=='local'&&!p.labelOnly){
      info.append(external(w.source,'https://world.openfoodfacts.org/product/'+encodeURIComponent(p.barcode)));
-     info.append(el('small','fsi-source fsi-source-time',t.updated+': '+date(p.sourceModified||p.catalogueSnapshot?.exportedAt)));
+     info.append(el('small','fsi-source fsi-source-time',p.sourceModified||!p.catalogueSnapshot?.exportedAt
+       ?t.updated+': '+date(p.sourceModified):t.snapshot+': '+date(p.catalogueSnapshot.exportedAt)));
     }
-    if(p.provenance==='local'||p.labelPhoto)info.append(el('small','fsi-source fsi-source-time',w.labelDate+': '+date(p.labelAt||p.fetchedAt)));
+    if(p.provenance==='local'||p.labelPhoto)info.append(el('small','fsi-source fsi-source-time',w.labelDate+': '+date(p.labelAt)));
     if(p.impactBasisConfirmed)info.append(el('small','fsi-source',v.verified));
     return add(box,info);
    };
@@ -371,10 +381,11 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
    return add(head,pair);
   };
   function render(){
-   const blocked=message=>panel.replaceChildren(el('p','fsi-status',message));
+   const blocked=message=>panel.replaceChildren(...(inline?[el('h3','fsi-title',w.title)]:[]),el('p','fsi-status',message));
    if(!profileOK(a)||!profileOK(b)){blocked(t.restricted);return;}
    if(!recordOK(a)||!recordOK(b)||gtin(a.barcode)===gtin(b.barcode)){blocked(t.blocked);return;}
    panel.replaceChildren(header());
+   if(inline)panel.append(el('p','fsi-early-caution',t.caution));
    if(a.impactStale||b.impactStale)panel.append(el('p','fsi-status fsi-warning',w.saved));
    // Unconfirmed values are not multiplied. Verify the actual per-100 label first;
    // only the scenario copy changes, not the stored source, price or grade.
@@ -450,7 +461,7 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
    };
    controls.append(field(v.amount,amount,1,1000,a.basis,a.basis==='ml'?[250,330,500]:[30,50,100],n=>amount=n),
                    field(v.frequency,frequency,1,21,'',[1,3,7],n=>frequency=n));
-   const portionCard=add(el('div','fsi-portion'),el('h4','',u.portion),controls);
+   const portionCard=add(el(inline?'details':'div','fsi-portion'),el(inline?'summary':'h4','',u.portion),controls);
    const choose=el('select','fsi-choose');choose.setAttribute('aria-label',w.choose);
    for(const [key] of METRICS){
     // Leave total sugar selectable when unknown instead of replacing it with
@@ -478,7 +489,12 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
    const evidenceRow=el('p','fsi-evidence fsi-note');evidenceRow.hidden=true;
    details.append(el('summary','',u.method),evidenceRow,el('p','fsi-note',w.pattern),el('p','fsi-note',w.scale),el('p','fsi-note',v.goals),el('p','fsi-note',t.note));
    if(a.impactBasisConfirmed||b.impactBasisConfirmed)details.append(resetBasis());
-   panel.append(add(el('div','fsi-workspace'),graph,lab),details,el('p','fsi-disclaimer',t.allergy));
+   if(inline){
+    details.append(lab);
+    const link=el('a','fsi-full-compare',t.full);
+    link.href='#/compare/'+encodeURIComponent(a.barcode)+'/'+encodeURIComponent(b.barcode);
+    panel.append(graph,details,link);
+   }else panel.append(add(el('div','fsi-workspace'),graph,lab),details,el('p','fsi-disclaimer',t.allergy));
 
    function renderBalance(entries){
     const cards=el('div','fsi-groups');
@@ -545,7 +561,15 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
      const displayed=percent<100?Math.min(99,Math.round(percent)):100;
      title.append(el('small','fsi-relative',u.relative(displayed,direction)));
     }
-    live.replaceChildren(title);
+    const {tone,row:counter,complete}=impactCounterpoint(entries,selected);
+    const headA=focus.tone==='advantage'?u.advantage:focus.tone==='tradeoff'?u.tradeoff:u.metric;
+    const main=add(el('div','fsi-digest-card fsi-tone-'+focus.tone),el('span','fsi-digest-label',headA),title);
+    const other=add(el('div','fsi-digest-card fsi-digest-counter fsi-tone-'+(counter?tone:'neutral')),
+       el('span','fsi-digest-label',tone==='tradeoff'?u.tradeoff:u.advantage));
+    if(counter){
+     other.append(add(el('div','fsi-change'),el('strong','',diff(counter[period])),el('span','',metricName(counter.key)+' · '+horizon)));
+    }else other.append(el('p','fsi-digest-note',complete?(tone==='tradeoff'?u.noTradeoff:u.noBenefit):t.counterMissing));
+    live.replaceChildren(add(el('div','fsi-digest'),main,other));
     if(selected==='sugars'&&bands.every(Boolean)&&bands[0].level!==bands[1].level){
      const ribbon=el('div','fsi-band-ribbon');
      ribbon.append(el('span','',u.bandsChange),
@@ -597,6 +621,6 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,lang
   if(!panel.isConnected)return;
   const retry=makeButton(t.retry,'fsi-confirm');
   retry.addEventListener('click',()=>mountImpact(panel,{baseCode,swapCode,local,localPeers,language}),{once:true});
-  panel.replaceChildren(el('p','fsi-status',w.offline),retry);
+  panel.replaceChildren(...(inline?[el('h3','fsi-title',w.title)]:[]),el('p','fsi-status',w.offline),retry);
  }
 }
