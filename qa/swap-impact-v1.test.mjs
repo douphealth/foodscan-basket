@@ -35,7 +35,7 @@ test('integration is lazy, profile guarded, versioned and does not change grade 
  assert.match(daily,/import\('\.\/swap-impact-ui-v1\.mjs'\)/);
  assert.match(daily,/ensureImpactButtons\(view, r\.code\)/);
  assert.match(ui,/profileOK\(b\)/);assert.match(ui,/a\.basis!==b\.basis/);
- assert.match(sw,/foodscan-ui4-108\.6\.0/);
+ assert.match(sw,/foodscan-ui5-108\.6\.0/);
 });
 
 test('frontend cache and reload handshake agree without relabelling the API release',async()=>{
@@ -73,7 +73,7 @@ test('visual integration serves suggested, pinned and linked pairs, with three a
  const read=path=>readFile(new URL(path,import.meta.url),'utf8');
  const [daily,ui,css]=await Promise.all([read('../daily-v98.js'),read('../swap-impact-ui-v1.mjs'),read('../daily-v98.css')]);
  assert.match(daily,/const cards = new Map/);assert.match(daily,/!cards\.has\(card\)/);
- assert.match(daily,/IntersectionObserver/);assert.match(daily,/card\.querySelector\(':scope > \.fsi-slot'\)/);
+ assert.doesNotMatch(daily,/impactWatch|impactAuto/);assert.match(daily,/card\.querySelector\(':scope > \.fsi-slot'\)/);
  assert.match(ui,/for\(const horizon of \['day','week','month'\]\)/);assert.match(ui,/confirmImpactBasis\(p,unit\)/);
  assert.match(ui,/if\(!profileOK\(a\)\|\|!profileOK\(b\)\)/);
  assert.match(ui,/peers\.addEventListener\('toggle'/);assert.match(css,/\.fsi-periods\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);

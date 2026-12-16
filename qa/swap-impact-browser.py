@@ -4,6 +4,7 @@ No external requests. The browser uses a clean context and synthetic, unbranded 
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
+import re
 from threading import Thread
 import time
 from urllib.parse import urlparse
@@ -71,6 +72,7 @@ def intercept(route):
 def verify_panel(page, panel):
     expect(panel.locator(".fsi-graph")).to_be_visible()
     expect(panel.locator(".fsi-sugars .fsi-level")).to_have_text(["High", "Low"])
+    panel.locator(".fsi-portion summary").click()
     amount, times = panel.locator("input").all()
     expect(amount).to_have_value("250")
     amount.fill("500")
@@ -184,12 +186,85 @@ def run(browser, url):
     context.close()
 
 
+def journey(browser, url):
+    """Check first useful action, keyboard entry, the product handoff, and saved tools."""
+    context = browser.new_context(viewport={"width": 390, "height": 844},
+                                  service_workers="block", locale="en-GB")
+    context.route("**/*", intercept)
+    page = context.new_page()
+    issues = []
+    page.on("pageerror", lambda e: issues.append(e.stack or str(e)))
+    shots = os.environ.get("FOODSCAN_SHOT_DIR")
+    def capture(name):
+        if shots:
+            page.screenshot(path=Path(shots)/f"FoodScan-{name}.png")
+    page.goto(url)
+    expect(page.get_by_role("heading", name="What’s in this food?", exact=True)).to_be_visible()
+    scan_button = page.get_by_role("button", name="Scan barcode", exact=True)
+    expect(scan_button).to_be_visible()
+    expect(page.locator(".fsj-home .fsj-fold[data-group=log]")).not_to_have_attribute("open", "")
+    assert scan_button.bounding_box()["y"] < 340
+    capture("Start")
+    scan_button.click()
+    expect(page.locator("#manual")).to_be_visible()
+    expect(page.get_by_role("button", name="Upload photo", exact=True)).to_be_visible()
+    page.locator("#digits").fill(A)
+    page.locator("#digits").press("Enter")
+    expect(page.get_by_role("heading", name="Example Cola Classic", exact=True)).to_be_visible()
+    product = page.locator(".fsj-report")
+    expect(product.locator(".fsj-key-sugar")).to_contain_text("12 g total sugars")
+    expect(product.locator(".fsj-fold[data-group=allergens] > summary")).to_be_visible()
+    capture("Label")
+    hero_height = product.locator(".hero").bounding_box()["height"]
+    print(f"Product label block: {round(hero_height)} px on the sample at 390 px", flush=True)
+    assert hero_height < 650, hero_height
+    assert product.locator(".fsi-panel").count() == 0, "don't auto-expand alternative charts"
+    # Use the same native compare handler (it may show a chooser when there are pins).
+    trigger = product.locator(".fsj-product-next:visible")
+    if trigger.count() == 1:
+        trigger.click()
+    else:
+        product.get_by_role("button", name="Compare two products", exact=True).click()
+    chooser = page.get_by_role("button", name="Scan second product", exact=True)
+    if chooser.count() == 1:
+        chooser.click()
+    expect(page.locator("#manual")).to_be_visible()
+    page.locator("#digits").fill(B)
+    page.locator("#digits").press("Enter")
+    panel = page.locator(".fsi-direct .fsi-panel")
+    expect(panel.get_by_role("img", name=re.compile("Projected totals by day"))).to_be_visible(timeout=9000)
+    expect(panel.locator(".fsi-delta")).to_have_count(3)
+    expect(panel.locator(".fsi-portion summary")).to_be_visible()
+    assert not panel.locator(".fsi-portion").get_attribute("open") == ""
+    capture("Compare")
+    for width in [320, 390, 1280]:
+        page.set_viewport_size({"width":width, "height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.goto(url)
+    query=page.get_by_role("searchbox",name="Barcode or product name",exact=True)
+    expect(query).to_be_visible()
+    query.fill(B)
+    query.press("Enter")
+    expect(page.get_by_role("heading", name="Example Cola Light", exact=True)).to_be_visible()
+    page.goto(url+"#/me")
+    expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
+    tools = page.get_by_role("navigation", name="FoodScan tools")
+    for name in ["My foods","Find prices","Take the tour"]:
+        expect(tools.get_by_role("link",name=name,exact=True)).to_be_visible()
+    expect(page.get_by_role("heading",name="My rules",exact=True)).to_be_visible()
+    assert not issues, issues
+    print("PASS: home → camera fallback → product → second scan → comparison; lookup and settings preserved")
+    context.close()
+
+
 if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), Static) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         chromium = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
         try:
-            run(chromium, f"http://127.0.0.1:{server.server_port}/")
+            url = f"http://127.0.0.1:{server.server_port}/"
+            run(chromium, url)
+            journey(chromium, url)
         finally:
             chromium.close()
             server.shutdown()
