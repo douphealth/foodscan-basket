@@ -1,10 +1,10 @@
-/* FoodScan 100 · Daily check-in on Home (real portions against the WHO limits, the last 7 days, a swap list), a data check on every product page (with where the grade
+/* FoodScan 100 · Daily check-in on Home (real portions and reference amounts, the last 7 days, a swap list), a data check on every product page (with where the grade
  * comes from and the shopper's own label numbers), My Lens, a 3-product compare tray and a local backup.
  * Local-first: everything stays in this browser's localStorage, no tracking, no network. English and Greek.
  * Logic (and what was checked) lives in daily-v98-core.mjs; this file only draws it.
  * Uses the same engine module as the app (domain-v111.mjs), so grades match and the app's own translated messages are reused. */
-import { assessGrade, dataQuality, validBarcode } from './assets/domain-v111.mjs';
-import { MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
+import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v111.mjs';
+import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
 
 const LENS_KEY = 'foodscan:lens:v98';
@@ -17,17 +17,17 @@ const TX = {
   en: {
     hubEye: 'Daily check-in · Private on this device',
     hubTitle: 'Your everyday kitchen hub',
-    hubSub: 'Log what you had and how much, keep a streak, and see today against the WHO limits.',
+    hubSub: 'Log portions and see your nutrient totals for today.',
     todayItems: 'Logged today',
     streak: 'Streak', streakDays: n => (n === 1 ? '1 day' : `${n} days`),
     pantry: 'Saved foods', pantrySub: ab => `${ab} graded A or B`,
-    ring: { sugars: 'Sugars', salt: 'Salt', kcal: 'Energy', sat: 'Saturated fat' }, ofMax: (lim, u) => `of ${lim} ${u}`,
+    ring: { sugars: 'Total sugars', salt: 'Salt', kcal: 'Energy', sat: 'Saturated fat' }, ofMax: (lim, u) => `of ${lim} ${u}`,
     summary: (n, saved, ab) => `${n} logged today` + (saved ? ` · ${saved} saved, ${ab} graded A or B` : ''),
     quickLogLabel: 'Tap a recent food, then how much you had:',
-    aboutLimits: 'About these limits', intakeTitle: 'Today against the limits', intakeNone: 'Nothing logged with an amount yet today. Tap a food below, then an amount.',
+    aboutLimits: 'About these limits', intakeTitle: 'Today’s totals', intakeNone: 'Nothing logged with an amount yet today. Tap a food below, then an amount.',
     sugarsToday: 'Sugars today', saltToday: 'Salt today', kcalToday: 'Energy today', satToday: 'Saturated fat today',
     ofLimit: (v, lim, u) => `${v} ${u} of ${lim} ${u}`, ofKcal: (v, lim) => `${v.toLocaleString('en')} of ${lim.toLocaleString('en')} kcal`,
-    whoSugars: 'WHO: free sugars under 10 % of energy (about 50 g a day; under 25 g is better). The label counts all sugars, milk and fruit sugar too, so this is an upper estimate.',
+    whoSugars: 'The label shows total sugars, including naturally occurring sugars. The WHO guideline is for free sugars, so no daily percentage is shown here.',
     whoSalt: 'WHO: under 5 g salt a day.', refKcal: 'The EU label reference is 2,000 kcal a day. Your own need differs.', whoSat: 'WHO: saturated fat under 10 % of energy (about 22 g on 2,000 kcal).',
     state: { ok: 'within the limit', near: 'close to the limit', over: 'over the limit' }, nut: { sugars: 'sugars', salt: 'salt', kcal: 'energy', sat: 'saturated fat' },
     lowerBound: (k, n) => `At least this much: ${n} food${n === 1 ? '' : 's'} you logged do${n === 1 ? 'es' : ''} not report ${k}.`,
@@ -86,9 +86,9 @@ const TX = {
     labelNote: 'Numbers you entered from the label replace the database values here, in your check-in and in the compare tray.',
     confHighLabel: 'The label numbers do not contradict each other. Where you gave a number from your own label, it replaces the database value; the rest comes from a community database.',
     weekTitle: 'Last 7 days', weekLogged: n => `${n} of 7 days logged`, weekAvgSugar: v => `average sugars ${v} g a day`, weekAvgSalt: v => `average salt ${v} g a day`,
-    weekOver: n => `${n} day${n === 1 ? '' : 's'} over a limit`,
+    weekOver: n => `${n} day${n === 1 ? '' : 's'} above the salt reference`,
     weekOnly: 'Averages use only days with amounts, and a food that does not report a nutrient adds nothing to it, so they can be low. One heavy day is a bar, not a failure.',
-    weekBars: 'bars show sugars against the 50 g WHO limit', weekAbout: 'About these averages',
+    weekBars: 'total sugars relative to the highest logged day', weekAbout: 'About these averages',
     listBest: (name, a, b) => `Biggest swap win: ${name} (${a} → ${b})`,
     listTitle: 'Swap list', listSub: 'Healthier products to buy next time, with the lowest current recorded price (daily data). Nothing is estimated.',
     listAdd: '+ Swap list', listOn: 'On swap list ✓', listAddedMsg: n => `Added “${n}” to your swap list.`, listRemovedMsg: n => `Removed “${n}” from your swap list.`, listRemove: n => `Remove “${n}” from the swap list`,
@@ -106,17 +106,17 @@ const TX = {
   el: {
     hubEye: 'Καθημερινό τσεκάρισμα · Ιδιωτικό στη συσκευή σου',
     hubTitle: 'Το καθημερινό σου κέντρο κουζίνας',
-    hubSub: 'Κατέγραψε τι έφαγες και πόσο, κράτα σερί ημερών και δες τη σημερινή σου πρόσληψη απέναντι στα όρια του ΠΟΥ.',
+    hubSub: 'Κατέγραψε μερίδες και δες τα σημερινά σύνολα.',
     todayItems: 'Καταγράφηκαν σήμερα',
     streak: 'Σερί', streakDays: n => (n === 1 ? '1 ημέρα' : `${n} ημέρες`),
     pantry: 'Αποθηκευμένα τρόφιμα', pantrySub: ab => `${ab} με βαθμό A ή B`,
-    ring: { sugars: 'Σάκχαρα', salt: 'Αλάτι', kcal: 'Ενέργεια', sat: 'Κορεσμένα λιπαρά' }, ofMax: (lim, u) => `από ${lim} ${u}`,
+    ring: { sugars: 'Συνολικά σάκχαρα', salt: 'Αλάτι', kcal: 'Ενέργεια', sat: 'Κορεσμένα λιπαρά' }, ofMax: (lim, u) => `από ${lim} ${u}`,
     summary: (n, saved, ab) => `${n === 1 ? '1 καταγραφή' : `${n} καταγραφές`} σήμερα` + (saved ? ` · ${saved} αποθηκευμένα, ${ab} με βαθμό A ή B` : ''),
     quickLogLabel: 'Πάτα ένα πρόσφατο τρόφιμο και μετά πόσο έφαγες:',
-    aboutLimits: 'Για αυτά τα όρια', intakeTitle: 'Σήμερα απέναντι στα όρια', intakeNone: 'Δεν έχει καταγραφεί ακόμη τίποτα με ποσότητα σήμερα. Πάτα ένα τρόφιμο και μετά μια ποσότητα.',
+    aboutLimits: 'Για αυτά τα όρια', intakeTitle: 'Σημερινά σύνολα', intakeNone: 'Δεν έχει καταγραφεί ακόμη τίποτα με ποσότητα σήμερα. Πάτα ένα τρόφιμο και μετά μια ποσότητα.',
     sugarsToday: 'Σάκχαρα σήμερα', saltToday: 'Αλάτι σήμερα', kcalToday: 'Ενέργεια σήμερα', satToday: 'Κορεσμένα λιπαρά σήμερα',
     ofLimit: (v, lim, u) => `${String(v).replace('.', ',')} ${u} από ${lim} ${u}`, ofKcal: (v, lim) => `${v.toLocaleString('el')} από ${lim.toLocaleString('el')} kcal`,
-    whoSugars: 'ΠΟΥ: ελεύθερα σάκχαρα κάτω από 10 % της ενέργειας (περίπου 50 g την ημέρα· κάτω από 25 g είναι καλύτερα). Η ετικέτα μετρά όλα τα σάκχαρα, και του γάλακτος και των φρούτων, οπότε το νούμερο είναι ανώτερη εκτίμηση.',
+    whoSugars: 'ΠΟΥ: ελεύθερα σάκχαρα, όχι συνολικά. Η ετικέτα περιλαμβάνει και τα φυσικά σάκχαρα, γι’ αυτό δεν εμφανίζεται ημερήσιο ποσοστό.',
     whoSalt: 'ΠΟΥ: κάτω από 5 g αλάτι την ημέρα.', refKcal: 'Η τιμή αναφοράς των ετικετών της ΕΕ είναι 2.000 kcal την ημέρα. Οι δικές σου ανάγκες διαφέρουν.', whoSat: 'ΠΟΥ: κορεσμένα λιπαρά κάτω από 10 % της ενέργειας (περίπου 22 g στις 2.000 kcal).',
     state: { ok: 'μέσα στο όριο', near: 'κοντά στο όριο', over: 'πάνω από το όριο' }, nut: { sugars: 'σάκχαρα', salt: 'αλάτι', kcal: 'ενέργεια', sat: 'κορεσμένα λιπαρά' },
     lowerBound: (k, n) => `Τουλάχιστον τόσο: ${n} ${n === 1 ? 'τρόφιμο που κατέγραψες δεν δηλώνει' : 'τρόφιμα που κατέγραψες δεν δηλώνουν'} ${k}.`,
@@ -175,9 +175,9 @@ const TX = {
     labelNote: 'Οι αριθμοί που έγραψες από την ετικέτα αντικαθιστούν εδώ τις τιμές της βάσης, στο καθημερινό τσεκάρισμα και στη σύγκριση.',
     confHighLabel: 'Τα νούμερα της ετικέτας δεν αντιφάσκουν μεταξύ τους. Όπου έδωσες αριθμό από τη δική σου ετικέτα, αντικαθιστά την τιμή της βάσης· τα υπόλοιπα προέρχονται από κοινοτική βάση δεδομένων.',
     weekTitle: 'Τελευταίες 7 ημέρες', weekLogged: n => `${n} από 7 ημέρες με καταγραφή`, weekAvgSugar: v => `μέσος όρος σακχάρων ${String(v).replace('.', ',')} g την ημέρα`, weekAvgSalt: v => `μέσος όρος αλατιού ${String(v).replace('.', ',')} g την ημέρα`,
-    weekOver: n => `${n} ${n === 1 ? 'ημέρα' : 'ημέρες'} πάνω από όριο`,
+    weekOver: n => `${n} ${n === 1 ? 'ημέρα' : 'ημέρες'} πάνω από την αναφορά αλατιού`,
     weekOnly: 'Οι μέσοι όροι χρησιμοποιούν μόνο ημέρες με ποσότητες, και ένα τρόφιμο που δεν δηλώνει ένα θρεπτικό συστατικό δεν προσθέτει τίποτα σε αυτό, οπότε μπορεί να βγαίνουν χαμηλοί. Μία βαριά ημέρα είναι μια μπάρα, όχι αποτυχία.',
-    weekBars: 'οι μπάρες δείχνουν σάκχαρα σε σχέση με το όριο του ΠΟΥ των 50 g', weekAbout: 'Για αυτούς τους μέσους όρους',
+    weekBars: 'συνολικά σάκχαρα σε σχέση με τη μέγιστη καταγραφή', weekAbout: 'Για αυτούς τους μέσους όρους',
     listBest: (name, a, b) => `Μεγαλύτερη βελτίωση: ${name} (${a} → ${b})`,
     listTitle: 'Λίστα αλλαγών', listSub: 'Πιο υγιεινά προϊόντα για την επόμενη φορά, με τη χαμηλότερη τρέχουσα καταγεγραμμένη τιμή (ημερήσια δεδομένα). Τίποτα δεν εκτιμάται.',
     listAdd: '+ Λίστα αλλαγών', listOn: 'Στη λίστα ✓', listAddedMsg: n => `Προστέθηκε το «${n}» στη λίστα αλλαγών.`, listRemovedMsg: n => `Αφαιρέθηκε το «${n}» από τη λίστα αλλαγών.`, listRemove: n => `Αφαίρεση «${n}» από τη λίστα αλλαγών`,
@@ -271,10 +271,14 @@ function removeDailyLog(at, key) {
 const sameFood = (a, b) => { const x = gtin14(a), y = gtin14(b); return x && y ? x === y : String(a) === String(b); };
 
 const getCompareList = () => { const a = readJSON(COMPARE_KEY, []); return Array.isArray(a) ? a.filter(x => x && /^\d{8,14}$/.test(String(x.barcode))).slice(0, MAX_COMPARE) : []; };
+function hasRestrictions() {
+  const profile = readJSON('fs13:profile', null);
+  return !!(profile?.avoids?.length || profile?.diet && profile.diet !== 'none' || (!profile && readRaw('fs13:profile')));
+}
 function compareSnapshot(prod) {
   const n = prod.nutrition || {}, dq = dataQuality(prod);
   const basis = ['g', 'ml'].includes(prod.basis) ? prod.basis : null;
-  const comparable = dq.state === 'usable' && !!basis && !!prod.basisSource && prod.basisSource !== 'assumed' && !prod.partial && !prod.labelPhoto;
+  const comparable = dq.state === 'usable' && confirmedBasis(prod) && !prod.nutritionEstimated && !prod.labelPhoto && !hasRestrictions();
   return { barcode: String(prod.barcode), name: String(prod.name || prod.barcode).slice(0, 72), brand: String(prod.brand || '').slice(0, 48), basis, comparable, grade: safeGrade(prod), nova: prod.nova ?? null, kcal: num(n.kcal), sugars: num(n.sugars), protein: num(n.protein), fiber: num(n.fiber), salt: num(n.salt) };
 }
 function toggleCompare(prod) {
@@ -346,7 +350,7 @@ function loadPriorityDeps() {
 }
 function priorityRecord(p, now) {
   return !!p && p.provenance === 'off' && !p.partial && !p.catalogueSnapshot && !p.labelPhoto && !p.nameMissing &&
-    validBarcode(String(p.barcode || '')) && ['g','ml'].includes(p.basis) && !!p.basisSource && p.basisSource !== 'assumed' &&
+    validBarcode(String(p.barcode || '')) && confirmedBasis(p) && !p.nutritionEstimated &&
     Number.isFinite(p.fetchedAt) && p.fetchedAt > 0 && p.fetchedAt <= now + 300000 && now - p.fetchedAt <= 86400000 &&
     (p.schemaVersion || 0) >= 10 && dataQuality(p).state === 'usable' && assessGrade(p).status !== 'withheld';
 }
@@ -357,6 +361,7 @@ function localPriorityChoice(base, ids) {
   if (!priorityRecord(base,now) || d.sourceEvidenceIssues(base).length) return null;
   const profile = d.normalize(readJSON('fs13:profile', {}));
   const restricted = !!(profile.avoids.length || profile.diet !== 'none');
+  if (restricted && (!base.ingredients?.trim() || d.check(base,profile).status !== 'clear')) return null;
   const records = [...readAllRecords().values()].sort((a,b)=>b.at-a.at).slice(0,80);
   const byCode = new Map(records.map(r=>[r.key,r]));
   for (const [key,rec] of snapshotIndex(readRaw('fs591:source-snapshots'))) {
@@ -365,7 +370,7 @@ function localPriorityChoice(base, ids) {
   const rootGrade = assessGrade(base);
   return priorityUpgrade(base,[...byCode.values()].map(r=>r.product),ids,(a,p)=>{
     if (!priorityRecord(p,now) || d.sourceEvidenceIssues(p).length || !d.compatibleFoods(a,p,d.family)) return false;
-    if (restricted && (!p.ingredients?.trim() || !['clear','none'].includes(d.check(p,profile).status))) return false;
+    if (restricted && (!p.ingredients?.trim() || d.check(p,profile).status !== 'clear')) return false;
     const g = assessGrade(p), method = x => (x.method || '').replace(/-calculated$/,'');
     if (rootGrade.grade && g.grade && method(rootGrade) && method(rootGrade) === method(g) && 'ABCDE'.indexOf(g.grade) > 'ABCDE'.indexOf(rootGrade.grade)) return false;
     return true;
@@ -376,6 +381,8 @@ function routeInfo() {
   const h = location.hash.startsWith('#/') ? location.hash.slice(1).split('?')[0] : location.pathname;
   const m = h.match(/^\/p\/(\d{8,14})\/?$/);
   if (m) return { page: 'product', code: m[1] };
+  const pair = h.match(/^\/compare\/(\d{8,14})\/(\d{8,14})\/?$/);
+  if (pair) return { page: 'compare', code: pair[1], to: pair[2] };
   if (/^\/scan\/?$/.test(h)) return { page: 'scan', code: '' };
   if (h === '/' || h === '' || h === '/index.html') return { page: 'home', code: '' };
   return { page: 'other', code: '' };
@@ -428,10 +435,10 @@ function wirePicker(root, p, done) {
   if (picker?.focus) { picker.focus = false; root.querySelector('[data-fs99-amt], [data-fs99-input]')?.focus(); }
 }
 
-/** Today against the WHO limits: what was actually eaten (amount x the food's numbers), never an average per 100 g. */
+/** Today’s totals: what was actually eaten (amount x the food's numbers), never an average per 100 g. */
 function intakeHtml(t, di, aboutOpen) {
   const el = isEl(), cells = [
-    ['sugars', t.sugarsToday, LIMITS.sugars, 'g', v => t.ofLimit(dec(v), LIMITS.sugars, 'g')],
+    ['sugars', t.sugarsToday, null, 'g'],
     ['salt', t.saltToday, LIMITS.salt, 'g', v => t.ofLimit(dec(v), LIMITS.salt, 'g')],
     ['kcal', t.kcalToday, LIMITS.kcal, 'kcal', v => t.ofKcal(v, LIMITS.kcal)],
     ['sat', t.satToday, LIMITS.sat, 'g', v => t.ofLimit(dec(v), LIMITS.sat, 'g')]
@@ -441,6 +448,12 @@ function intakeHtml(t, di, aboutOpen) {
   const lows = [];
   const rows = cells.map(([k, label, lim, unit, text]) => {
     const v = di.counted ? di.totals[k] : null, pr = progress(v, lim), name = t.ring[k], max = t.ofMax(k === 'kcal' ? lim.toLocaleString(el ? 'el' : 'en') : lim, unit);
+    if (k === 'sugars') {
+      const low = di.missing[k] > 0;
+      if (low) lows.push(t.lowerBound(t.nut[k], di.missing[k]));
+      const grams = v == null ? '—' : (low ? '≥ ' : '') + dec(v) + ' g';
+      return `<div class="fs99-row fs104-tile fs104-tile--none"><span class="fs104-ring" aria-hidden="true"><b>g</b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${esc(grams)}</span></div>`;
+    }
     if (!pr) return `<div class="fs99-row fs104-tile fs104-tile--none"><span class="fs104-ring" aria-hidden="true"><b>—</b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${esc(max)}</span></div>`;
     const low = di.missing[k] > 0; if (low) lows.push(t.lowerBound(t.nut[k], di.missing[k]));
     return `<div class="fs99-row fs104-tile fs99-row--${pr.state}" style="--p:${pr.bar}"><span class="fs104-ring fs99-meter" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pr.pct, 100)}" aria-valuetext="${esc(`${text(v)} · ${pr.pct} % · ${t.state[pr.state]}`)}"><b>${pr.pct}<small>%</small></b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${low ? '≥ ' : ''}${esc(`${k === 'kcal' ? Math.round(v).toLocaleString(el ? 'el' : 'en') : dec(v)} / ${k === 'kcal' ? lim.toLocaleString(el ? 'el' : 'en') : lim} ${unit}`)}</span></div>`;
@@ -522,18 +535,19 @@ function wireMore(h, view, t) {
   });
 }
 
-/** The last 7 days: one bar per day (sugars against the WHO limit), days logged, averages over the days that have amounts, days over a limit.
+/** The last 7 days: one bar per day (total sugars relative to the highest day), days logged, averages over the days that have amounts, days above the salt reference.
  *  A heavy day is a taller bar, never a failure. Drawn only from two days with an amount (see weekReady). */
 function weekHtml(t, log) {
   const wp = weekPulse(log, todayKey());
   if (!weekReady(wp)) return '';
   const loc = isEl() ? 'el' : 'en', narrow = new Intl.DateTimeFormat(loc, { weekday: 'narrow' }), long = new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'short' });
+  const peak = Math.max(1, ...wp.rows.map(r => r.sugars || 0));
   const days = wp.rows.map(r => {
-    const d = new Date(`${r.day}T12:00:00`), pr = progress(r.sugars, LIMITS.sugars);
-    const label = pr ? `${long.format(d)}: ${t.nut.sugars} ${dec(r.sugars)} g · ${pr.pct} %` : r.entries ? `${long.format(d)}: ${t.noAmount}` : long.format(d);
-    return `<li class="fs100-day${pr ? ` fs100-day--${pr.state}` : r.entries ? ' fs100-day--na' : ''}" role="img" aria-label="${esc(label)}" title="${esc(label)}"><i style="height:${pr ? Math.max(8, pr.bar) : 0}%"></i><span aria-hidden="true">${esc(narrow.format(d))}</span></li>`;
+    const d = new Date(`${r.day}T12:00:00`), pr = progress(r.sugars, peak);
+    const label = pr ? `${long.format(d)}: ${t.nut.sugars} ${dec(r.sugars)} g` : r.entries ? `${long.format(d)}: ${t.noAmount}` : long.format(d);
+    return `<li class="fs100-day${pr ? ' fs100-day--ok' : r.entries ? ' fs100-day--na' : ''}" role="img" aria-label="${esc(label)}" title="${esc(label)}"><i style="height:${pr ? pr.bar : 0}%"></i><span aria-hidden="true">${esc(narrow.format(d))}</span></li>`;
   }).join('');
-  const over = wp.rows.filter(r => (r.sugars != null && r.sugars > LIMITS.sugars) || (r.salt != null && r.salt > LIMITS.salt)).length;
+  const over = wp.rows.filter(r => (r.salt != null && r.salt > LIMITS.salt)).length;
   const bits = [t.weekLogged(wp.daysLogged)];
   if (wp.avgSugars != null) bits.push(t.weekAvgSugar(dec(wp.avgSugars)));
   if (wp.avgSalt != null) bits.push(t.weekAvgSalt(dec(wp.avgSalt)));
@@ -660,14 +674,21 @@ function renderProductTrust(view, code) {
   const e = aud.energy;
   if (e?.skip) checks.push({ tone: 'soft', text: e.skip === 'alcohol' ? t.skipAlcohol : t.skipPolyols });
   else if (e) checks.push({ tone: e.ok ? 'good' : 'warn', text: e.ok ? t.energyOk(Math.round(e.rep), Math.round(e.est)) : (e.dir === 'high' ? t.energyHigh : t.energyLow)(Math.round(e.rep), Math.round(e.est)) });
-  if (aud.n.sugars != null) checks.push({ tone: aud.n.sugars > (unit === 'ml' ? 5 : 12) ? 'warn' : 'good', text: t.ctxSugar(r1(aud.n.sugars), r1(aud.n.sugars / 4), unit) });
+  if (aud.n.sugars != null && dq?.state !== 'blocked' && confirmedBasis(p) && !p.nutritionEstimated) {
+    const scale = sugarScale(p, ns23Kinds(p));
+    const level = el ? { low: 'Χαμηλά', medium: 'Μέτρια', high: 'Υψηλά' } : { low: 'Low', medium: 'Medium', high: 'High' };
+    const number = aud.n.sugars.toLocaleString(el ? 'el' : 'en', { maximumFractionDigits: 3 });
+    const text = number + (el ? ' g συνολικά σάκχαρα ανά 100 ' : ' g total sugars per 100 ') + unit;
+    checks.push({ tone: scale?.level === 'high' ? 'warn' : scale?.level === 'low' ? 'good' : 'soft',
+      text: scale ? level[scale.level] + ' · ' + text : text, sugarSource: !!scale });
+  }
   if (aud.n.salt != null) checks.push({ tone: aud.n.salt > 1.5 ? 'warn' : 'good', text: t.ctxSalt(r1(aud.n.salt), Math.round((aud.n.salt / 5) * 100), unit) });
   if ([1, 2, 3, 4].includes(Number(p.nova))) checks.push({ tone: Number(p.nova) === 4 ? 'warn' : 'good', text: t.ctxNova(Number(p.nova)) });
 
   const lensIds = getLenses(), priorityChoice = localPriorityChoice(p, lensIds);
   const lensBadges = lensIds.map(id => {
     const def = LENSES.find(l => l.id === id); if (!def) return '';
-    const v = dq?.state === 'usable' && !p.labelPhoto && !!p.basisSource && p.basisSource !== 'assumed' && ['g','ml'].includes(p.basis) && !(id === 'highFiber' && p.basis !== 'g') ? lensVerdict(id, p) : null;
+    const v = dq?.state === 'usable' && !p.labelPhoto && confirmedBasis(p) && !p.nutritionEstimated && !(id === 'highFiber' && p.basis !== 'g') ? lensVerdict(id, p) : null;
     return `<span class="fs98-badge ${v === true ? 'fs98-badge--good' : v === false ? 'fs98-badge--warn' : 'fs98-badge--soft'}" title="${esc(el ? def.ruleEl : def.ruleEn)}">${v === true ? '✓' : v === false ? '×' : '?'} ${esc(el ? def.el : def.en)}</span>`;
   }).join('');
   const pinned = getCompareList().some(x => sameFood(x.barcode, code));
@@ -689,7 +710,7 @@ function renderProductTrust(view, code) {
     <p class="fs100-srcline"><span class="fs98-stat__k">${esc(t.srcLabel)}</span><span class="fs98-badge fs100-src fs100-src--${esc(src)}" title="${esc(t.srcTip[src])}">${esc(t.src[src])}</span></p>
     <p class="fs98-sub">${esc(t.sourceUpdated)}: ${esc(sourceDate && Number.isFinite(sourceDate.getTime()) ? sourceDate.toLocaleDateString(el ? 'el-GR' : 'en-GB') : t.unknownDate)}</p>
     <div><span class="fs98-stat__k">${esc(t.compLabel(aud.have, aud.total))}${aud.missing.length ? ' · ' + esc(t.missingList(aud.missing.map(k => t.fields[k] || k))) : ''}</span><div class="fs98-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
-    <ul class="fs98-checks">${checks.map(c => `<li><span class="fs98-dot ${c.tone === 'warn' ? 'fs98-dot--warn' : c.tone === 'bad' ? 'fs98-dot--bad' : c.tone === 'soft' ? 'fs98-dot--soft' : ''}"></span><span>${esc(c.text)}</span></li>`).join('')}</ul>
+    <ul class="fs98-checks">${checks.map(c => `<li><span class="fs98-dot ${c.tone === 'warn' ? 'fs98-dot--warn' : c.tone === 'bad' ? 'fs98-dot--bad' : c.tone === 'soft' ? 'fs98-dot--soft' : ''}"></span><span>${esc(c.text)}${c.sugarSource ? ` · <a href="${SUGAR_SOURCE}" target="_blank" rel="noopener noreferrer">${el ? "Όρια ΗΒ ανά 100" : "UK per-100 guide"}</a>` : ""}</span></li>`).join('')}</ul>
     ${lensBadges ? `<div class="fs98-sec"><div class="fs98-chips">${lensBadges}</div></div>` : ''}
     ${priorityChoice ? `<div class="fs98-sec"><p class="fs98-sec__label">${esc(t.priorityTitle)}</p><p><strong>${esc(priorityChoice.product.name)}</strong> · ${esc(priorityChoice.gained.map(id=>LENSES.find(l=>l.id===id)?.[el?'el':'en']).filter(Boolean).join(' · '))}</p><a class="fs98-btn fs98-btn--sm" href="#/compare/${esc(p.barcode)}/${esc(priorityChoice.product.barcode)}" data-fsi-candidate="${esc(priorityChoice.product.barcode)}">${esc(t.priorityCompare)}</a><p class="fs98-sub">${esc(t.priorityFrom)}</p></div>` : ''}
     <div class="fs98-foot">
@@ -725,7 +746,7 @@ function renderTray() {
 let opener = null;
 function closeModal() {
   const modal = document.getElementById('fs98-modal');
-  if (modal && !modal.hidden) { modal.hidden = true; opener?.focus?.(); opener = null; }
+  if (modal && !modal.hidden) { modal.hidden = true; modal.replaceChildren(); opener?.focus?.(); opener = null; }
 }
 function openCompareModal() {
   const records = readAllRecords();
@@ -744,7 +765,7 @@ function openCompareModal() {
     modal.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
       if (e.key !== 'Tab') return;                                                             // keep the focus inside the dialog
-      const f = [...modal.querySelectorAll('button, a[href]')]; if (!f.length) return;
+      const f = [...modal.querySelectorAll('button, a[href], input, select, summary')].filter(n => !n.disabled && n.getClientRects().length); if (!f.length) return;
       const first = f[0], last = f[f.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
@@ -775,11 +796,29 @@ function openCompareModal() {
           ${row(t.mSugar, x => [win(x.sugars, minSugar), x.sugars != null ? `${dec(r1(x.sugars))} (${dec(r1(x.sugars / 4))})` : '—'])}
           ${row(t.mProt, x => [win(x.protein, maxProt), x.protein != null ? dec(r1(x.protein)) : '—'])}
           ${row(t.mFiber, x => [win(x.fiber, maxFiber), x.fiber != null ? dec(r1(x.fiber)) : '—'])}
-          ${row(t.mSalt, x => [win(x.salt, minSalt), x.salt != null ? dec(r1(x.salt)) : '—'])}
+          ${row(t.mSalt, x => [win(x.salt, minSalt), x.salt != null ? x.salt.toLocaleString(el ? 'el' : 'en', { maximumFractionDigits: 3 }) : '—'])}
           ${active.length ? row(t.mLens, x => ['', `${active.filter(id => lensVerdict(id, x) === true).length}/${active.length}`]) : ''}
         </tbody>
       </table></div>
     </div>`;
+  if (list.length >= 2) {
+    const host = document.createElement('div'); host.className = 'fsi-slot';
+    modal.querySelector('.fs98-table-wrap').before(host);
+    const pairs = list.flatMap((x, i) => list.slice(i + 1).map(y => [x, y]));
+    const show = index => {
+      const [x, y] = pairs[index];
+      host.replaceChildren();
+      loadImpact(host, x.barcode, y.barcode);
+    };
+    if (pairs.length > 1) {
+      const select = document.createElement('select'); select.className = 'fsi-pairs';
+      select.setAttribute('aria-label', el ? 'Επιλογή ζεύγους προϊόντων' : 'Choose two products');
+      pairs.forEach(([x, y], i) => select.add(new Option(x.name + ' → ' + y.name, String(i))));
+      select.addEventListener('change', () => show(select.selectedIndex));
+      host.before(select);
+    }
+    show(0);
+  }
   modal.querySelector('[data-fs98-close-cmp]')?.addEventListener('click', closeModal);
   modal.querySelectorAll('[data-fs98-rm]').forEach(b => b.addEventListener('click', () => {
     const next = getCompareList().filter(x => String(x.barcode) !== b.dataset.fs98Rm);
@@ -804,7 +843,7 @@ function importBackup(text) {
 }
 
 /* Which page, which cards. The home hub needs the language, the saved/history/log data and the lens set: when none of them changed, nothing is redone. */
-let lastKey = '', lastWhere = '';
+let lastKey = '', lastWhere = '', lastImpactContext = '';
 
 /* ---- 100: "Swap list" buttons on the product page's healthier-swap rows (prices/swaps-ui-v88.js draws the rows; this adds one button under each) ---------------- */
 function toggleSwap(b) {
@@ -862,6 +901,39 @@ function maybeWarmReport() {
   else setTimeout(run, 300);
 }
 
+// The same lazy component handles suggested swaps, pinned foods and shared links.
+// Only product IDs are used for source lookups. The scenario and profile stay local.
+async function loadImpact(slot, baseCode, swapCode) {
+  const panel = document.createElement('section'); panel.className = 'fsi-panel'; slot.append(panel);
+  panel.textContent = isEl() ? 'Φόρτωση…' : 'Checking nutrition…';
+  const local = c => newestDailyRecord(readAllRecords().get(recordKey(c)), snapshotRecord(c))?.product || null;
+  const localPeers = () => [...readAllRecords().values(), ...snapshotIndex(readRaw('fs591:source-snapshots')).values()].map(r => r.product);
+  try {
+    const m = await import('./swap-impact-ui-v1.mjs');
+    if (panel.isConnected) await m.mountImpact(panel, { baseCode, swapCode, local, localPeers, language: isEl() ? 'el' : 'en' });
+  } catch {
+    if (!panel.isConnected) return;
+    panel.textContent = isEl() ? 'Δεν φορτώθηκε. ' : 'Could not load comparison. ';
+    const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'fsi-confirm';
+    retry.textContent = isEl() ? 'Δοκίμασε ξανά' : 'Retry';
+    retry.addEventListener('click', () => { panel.remove(); loadImpact(slot, baseCode, swapCode); });
+    panel.append(retry);
+  }
+}
+function ensureCompareImpact(view, { code, to }) {
+  const page = view.querySelector('.vs2');
+  const links = page?.querySelectorAll('.vs2__heads a.vs2__head');
+  // Wait for this exact pair, not the skeleton or the previous route's DOM.
+  if (links?.length !== 2 || ![code, to].every((id, i) => sameFood(id, links[i].hash.split('/')[2]))) return;
+  const anchor = page.querySelector('.vs2__line'); if (!anchor) return;
+  const key = [code, to, lang(), readSig('fs13:profile')].join(':');
+  let slot = page.querySelector('.fsi-direct');
+  if (slot?.dataset.key === key) return;
+  slot?.remove();
+  slot = document.createElement('div'); slot.className = 'fsi-slot fsi-direct'; slot.dataset.key = key;
+  anchor.after(slot); loadImpact(slot, code, to);
+}
+
 /* One full-width impact panel per alternative CARD, not one per link.
  * Automatically reveal only the first visible comparison; other cards are on demand. */
 let impactRoute = '', impactAuto = false, impactOpen = new Set(), impactWatch = null;
@@ -897,7 +969,7 @@ function ensureImpactButtons(view, code) {
     const setButton = open => {
       button.setAttribute('aria-expanded',String(open));
       title.textContent = isEl() ? (open ? 'Απόκρυψη επίδρασης' : 'Δες την επίδραση της αλλαγής') : (open ? 'Hide swap impact' : 'See your swap impact');
-      hint.textContent = isEl() ? '7 ημέρες · 30 ημέρες' : '7 days · 30 days · pros & cons';
+      hint.textContent = isEl() ? 'Ημέρα · εβδομάδα · μήνας' : 'Daily · weekly · monthly · trade-offs';
     };
     setButton(false); slot.append(button);
     const actions = card.querySelector(':scope > .row-actions');
@@ -905,12 +977,7 @@ function ensureImpactButtons(view, code) {
     const open = async () => {
       if (!slot.isConnected || routeInfo().code !== code || button.getAttribute('aria-expanded') === 'true') return;
       impactOpen.add(key); setButton(true);
-      const panel = document.createElement('section'); panel.className = 'fsi-panel'; slot.append(panel);
-      panel.textContent = isEl() ? 'Φόρτωση…' : 'Checking nutrition…';
-      const local = c => newestDailyRecord(readAllRecords().get(recordKey(c)), snapshotRecord(c))?.product || null;
-      const localPeers = () => [...readAllRecords().values(),...snapshotIndex(readRaw('fs591:source-snapshots')).values()].map(r=>r.product);
-      try { const m = await import('./swap-impact-ui-v1.mjs'); if (panel.isConnected && routeInfo().code === code) await m.mountImpact(panel,{baseCode:code,swapCode:to,local,localPeers,language:isEl()?'el':'en'}); }
-      catch { if(panel.isConnected) panel.textContent=isEl()?'Δεν φορτώθηκε. Κλείσε και δοκίμασε ξανά.':'Could not load. Close and try again.'; }
+      await loadImpact(slot, code, to);
     };
     slot._fsiOpen = open;
     button.addEventListener('click', () => {
@@ -935,10 +1002,21 @@ function ensureImpactButtons(view, code) {
   }
 }
 
+function refreshImpactContext(view) {
+  const labels = labelKeys();
+  const impactContext = [lang(), readSig('fs13:profile'), ...[...labels.values()].map(k => k + ':' + readSig(k))].join('|');
+  if (lastImpactContext !== impactContext) {
+    lastImpactContext = impactContext; closeModal(); impactWatch?.disconnect(); impactWatch = null;
+    view.querySelectorAll('.fsi-slot').forEach(slot => slot.remove());
+    impactAuto = false;
+  }
+  return labels;
+}
+
 function sync() {
   const view = document.getElementById('view');
   if (!view) return;
-  const r = routeInfo(), where = `${r.page}:${r.code}`;
+  const r = routeInfo(), where = `${r.page}:${r.code}:${r.to || ''}`;
   if (where !== lastWhere) { lastWhere = where; impactWatch?.disconnect(); impactWatch = null; impactRoute = ''; impactAuto = false; impactOpen = new Set(); picker = null; trustRetry = 0; closeModal(); }   // the amounts row and the compare dialog belong to one page: leaving it closes them
   if (r.page === 'scan') {
     // Do not parse history, enumerate label storage, check prices or render
@@ -949,10 +1027,12 @@ function sync() {
     maybeWarmReport();
     return;
   }
+  const currentLabels = refreshImpactContext(view);
+  if (r.page === 'compare') ensureCompareImpact(view, r);
   if (r.page === 'product') { ensureSwapButtons(view, r.code); ensureImpactButtons(view, r.code); }
   // Exact storage revision tokens: skip repaint when no input has changed.
   const qk = r.page === 'product' ? globalThis.__fs85quick?.get(r.code) : null;
-  const mk = marketNow(), key = [r.page, r.code, lang(), `${mk.code}:${mk.source}:${mk.suggest || ''}`, readSig(PORTION_KEY), recordsKey(labelKeys()), readSig('fs591:source-snapshots'), readSig('fs13:profile'), priorityDepsVersion, readSig(DAILY_KEY), readSig(LENS_KEY), readSig(COMPARE_KEY), readSig(LIST_KEY), priceVersion, qk ? `${qk.kind}:${qk.state}` : '', todayKey()].join('\u0001');
+  const mk = marketNow(), key = [r.page, r.code, lang(), `${mk.code}:${mk.source}:${mk.suggest || ''}`, readSig(PORTION_KEY), recordsKey(currentLabels), readSig('fs591:source-snapshots'), readSig('fs13:profile'), priorityDepsVersion, readSig(DAILY_KEY), readSig(LENS_KEY), readSig(COMPARE_KEY), readSig(LIST_KEY), priceVersion, qk ? `${qk.kind}:${qk.state}` : '', todayKey()].join('\u0001');
   const present = r.page === 'home' ? !!view.querySelector('.fs98-hub') : r.page === 'product' ? !!view.querySelector('.fs98-trust') : true;
   if (key === lastKey && present) return;
   lastKey = key;

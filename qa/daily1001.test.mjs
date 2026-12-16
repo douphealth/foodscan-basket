@@ -43,7 +43,7 @@ test('the week card is gated, its caveat is folded away, and the biggest swap wi
 
 test('the new strings exist in English and Greek, and the Greek ones are Greek', () => {
   for (const k of ['weekBars', 'weekAbout', 'listBest']) assert.equal((src.match(new RegExp(`^\\s+(?:.*[ ,{])?${k}:`, 'gm')) || []).length, 2, `${k} in both languages`);
-  assert.match(src, /weekBars: 'οι μπάρες δείχνουν σάκχαρα σε σχέση με το όριο του ΠΟΥ των 50 g', weekAbout: 'Για αυτούς τους μέσους όρους'/);
+  assert.match(src, /weekBars: 'συνολικά σάκχαρα σε σχέση με τη μέγιστη καταγραφή', weekAbout: 'Για αυτούς τους μέσους όρους'/);
   assert.match(src, /listBest: \(name, a, b\) => `Μεγαλύτερη βελτίωση: \$\{name\} \(\$\{a\} → \$\{b\}\)`/);
   assert.match(src, /listBest: \(name, a, b\) => `Biggest swap win: \$\{name\} \(\$\{a\} → \$\{b\}\)`/);
 });
@@ -61,10 +61,10 @@ test('the hub sits in the page column and flows in two columns on a desktop; a p
 });
 
 test('100.1 is carried by every file that carries a version', () => {
-  assert.match(read('sw.js'), /const CACHE = 'foodscan-ui2-108\.6\.0'/);
+  assert.match(read('sw.js'), /const CACHE = 'foodscan-ui4-108\.6\.0'/);
   assert.match(read('_worker.js'), /var VERSION = "108\.6\.0"/);
   assert.match(read('src/worker/core.js'), /var VERSION = "108\.6\.0"/);
-  assert.match(read('prices/native-v83.js'), /BUILD = 'foodscan-ui2-108\.6\.0'/);
+  assert.match(read('prices/native-v83.js'), /BUILD = 'foodscan-ui4-108\.6\.0'/);
   assert.match(read('price-refresh/tools/verify-deploy.mjs'), /'108\.6\.0'/);
   for (const page of ['index.html', 'how/index.html', 'demo/index.html', 'prices/index.html']) assert.match(read(page), /data-foodscan-version="108\.6\.0"/, page);
   assert.ok(src.includes("version: '108.6.0'"), 'the backup file names the version');

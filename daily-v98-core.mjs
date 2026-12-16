@@ -274,9 +274,14 @@ export function labelNutrition(saved) {
 export function mergeLabel(p, saved) {
   const L = labelNutrition(saved);
   if (!L || !p) return p;
-  const nutrition = { ...(p.nutrition || {}) };
+  // A confirmed drink label cannot inherit unreported nutrients per gram (or vice versa).
+  const basis = L.basis || 'g';
+  const keepSource = p.basis === basis && (!p.basisSource && !p.nutritionPer || confirmedBasis(p)) && !p.nutritionInvalid && !p.nutritionEstimated;
+  const nutrition = keepSource ? { ...p.nutrition } : {};
   for (const [k, x] of Object.entries(L.nutrition)) if (x != null) nutrition[k] = x;
-  return { ...p, nutrition, basis: L.basis || p.basis, labelPhoto: true, labelGrade: L.grade };
+  const labelFields = Object.keys(L.nutrition).filter(k => L.nutrition[k] != null);
+  return { ...p, nutrition, basis, basisSource: 'label', labelPhoto: true, labelGrade: L.grade,
+    labelFields, labelAt: saved.at || null, labelOnly: !keepSource };
 }
 
 /* ---- 100.0: where a grade comes from -------------------------------------------------------------------------------- */
@@ -440,4 +445,31 @@ export function priorityUpgrade(base, candidates, lensIds, eligible) {
  * ready, never on a background tab or a constrained connection. */
 export function canWarmReport({ready=false,hidden=false,saveData=false,effectiveType=''}={}) {
   return ready && !hidden && !saveData && (!effectiveType || effectiveType === '4g');
+}
+
+// A pack volume or food category alone does not override an explicit, conflicting label.
+// A scenario-only confirmation is a copy, never written back to the product or its grade.
+export function confirmedBasis(p) {
+  if (!p || p.partial || !['g', 'ml'].includes(p.basis)) return false;
+  if (p.basisSource === 'label' || p.basisSource === 'user-confirmed') return true;
+  if (!['declared', 'units'].includes(p.basisSource)) return false;
+  return !(p.nutritionPer === '100g' && p.basis !== 'g' || p.nutritionPer === '100ml' && p.basis !== 'ml');
+}
+
+// Tables 2 & 3: a per-100 reference, not the full front-of-pack label (which also
+// considers large manufacturer portions). No free-/added-sugar inference.
+export const SUGAR_SOURCE = 'https://assets.publishing.service.gov.uk/media/5a80cd03ed915d74e33fc7c5/FoP_Nutrition_labelling_UK_guidance.pdf#page=20';
+export function sugarScale(p, classification) {
+  const value = p?.nutrition?.sugars;
+  if (!confirmedBasis(p) || p.nutritionEstimated || p.nutritionInvalid ||
+      !Number.isFinite(value) || value < 0 || value > 100 || !classification ||
+      classification.exempt || classification.kinds?.length !== 1) return null;
+  const type = classification.kinds[0];
+  const drink = type === 'beverage' || type === 'water';
+  if (!drink && !['general', 'cheese', 'fat'].includes(type)) return null;
+  if (p.basis !== (drink ? 'ml' : 'g')) return null;
+  // No ready-to-drink band for powders, syrups or concentrates as sold.
+  if ((p.categories || []).some(c => /preparations|concentrates|powders|syrups/.test(c))) return null;
+  const low = drink ? 2.5 : 5, high = drink ? 11.25 : 22.5;
+  return { low, high, level: value <= low ? 'low' : value > high ? 'high' : 'medium' };
 }
