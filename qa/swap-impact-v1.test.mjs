@@ -35,7 +35,7 @@ test('integration is lazy, profile guarded, versioned and does not change grade 
  assert.match(daily,/import\('\.\/swap-impact-ui-v1\.mjs'\)/);
  assert.match(daily,/ensureProductImpact\(view, r\.code\)/);
  assert.match(ui,/profileOK\(b\)/);assert.match(ui,/a\.basis!==b\.basis/);
- assert.match(sw,/foodscan-ui7-108\.6\.0/);
+ assert.match(sw,/foodscan-ui8-108\.6\.0/);
 });
 
 test('frontend cache and reload handshake agree without relabelling the API release',async()=>{
