@@ -6,7 +6,7 @@
 import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v111.mjs';
 import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
-import { mountStudioHome, enhanceStudioScanner } from './foodscan-studio-v1.mjs';
+import { mountStudioHome, mountStudioSearch, enhanceStudioScanner } from './foodscan-studio-v1.mjs';
 
 const LENS_KEY = 'foodscan:lens:v98';
 const DAILY_KEY = 'foodscan:daily:v98';
@@ -1045,10 +1045,11 @@ function start() {
     const view = document.getElementById('view'), page = routeInfo().page;
     if (!view) return;
     if (page === 'home') mountStudioHome(view);
+    if (document.body.dataset.route === 'search') mountStudioSearch(view);
     if (page === 'scan') enhanceStudioScanner(view);
   };
   if (host) new MutationObserver(muts => {
-    // At native route paint, move the ready home controls before the next
+    // At native route paint, arrange the ready controls before the next
     // frame rather than displaying two consecutive home arrangements.
     if (muts.some(m => m.target === host || m.target.id === 'view' || m.target.matches?.('#view > .view'))) enhanceReadyRoute();
     if (muts.some(m => !ours(m.target))) schedule();

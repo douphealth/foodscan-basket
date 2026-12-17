@@ -123,10 +123,46 @@ export function mountStudioHome(view) {
 }
 
 export function enhanceStudioScanner(view) {
+  const digits = view.querySelector('.scan #digits');
+  if (digits && digits.placeholder !== '3017624010701') digits.placeholder = '3017624010701';
   const photo = view.querySelector('.scan #photo[hidden]');
   // Visually hidden, but keyboard reachable. Native file input/change handler unchanged.
   if (photo) {
     photo.classList.add('sr');
     photo.hidden = false;
   }
+}
+
+const SEARCH_COPY = {
+  en: ['PRODUCT LOOKUP','Type a food name, or use the digits on the pack for an exact match.','Name or barcode','Scan instead'],
+  el: ['ΑΝΑΖΗΤΗΣΗ ΠΡΟΪΟΝΤΟΣ','Γράψε το όνομα του τροφίμου ή τον γραμμωτό κώδικα για ακριβές αποτέλεσμα.','Όνομα ή κωδικός','Σάρωση κωδικού'],
+  de: ['PRODUKTSUCHE','Gib einen Namen oder für eine genaue Suche den Barcode der Packung ein.','Name oder Barcode','Barcode scannen'],
+  es: ['BUSCAR PRODUCTOS','Escribe el nombre o usa el código de barras para encontrar el producto exacto.','Nombre o código','Escanear código'],
+  fr: ['RECHERCHE PRODUIT','Saisissez un nom ou le code-barres pour retrouver le produit exact.','Nom ou code-barres','Scanner un code'],
+  it: ['RICERCA PRODOTTI','Digita il nome o il codice a barre per trovare il prodotto esatto.','Nome o codice a barre','Scansiona il codice'],
+};
+
+/** Search is the only utility that needs new structure. The existing query,
+ * results, live region, validation, and navigation handlers stay together in
+ * their original native route root. Nothing inspects a private search value. */
+export function mountStudioSearch(view) {
+  const page = view.querySelector(':scope > .view > .page:has(>#results)');
+  const heading = page?.querySelector(':scope > .page__title');
+  const form = page?.querySelector(':scope > #finder');
+  const status = page?.querySelector(':scope > #finder-msg');
+  const field = form?.querySelector('#q');
+  if (!(heading && form && field && status)) return;
+
+  const language = document.documentElement.lang.toLowerCase().split('-')[0];
+  const [eyebrow, help, placeholder, scanLabel] = Object.hasOwn(SEARCH_COPY, language) ? SEARCH_COPY[language] : SEARCH_COPY.en;
+  const header = node('header','fs-lookup');
+  const intro = node('div','fs-lookup__intro');
+  const action = node('div','fs-lookup__action');
+  const scan = node('a','fs-lookup__scan',scanLabel);
+  scan.href = '#/scan';
+  field.placeholder = placeholder;
+  intro.append(node('p','fs-lookup__index',eyebrow),heading,node('p','fs-lookup__help',help));
+  page.prepend(header);
+  action.append(form,status,scan);
+  header.append(intro,action);
 }
