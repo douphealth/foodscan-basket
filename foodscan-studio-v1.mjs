@@ -2,7 +2,7 @@
  * invent a product, or create another router. The interactive example is kept. */
 const COPY = {
   en: {
-    folio: 'THE LABEL STUDIO', first: 'Know what’s in', last: 'your basket.',
+    folio: 'GROCERY LABELS, DECODED', first: 'Read the label.', last: 'Know your food.',
     lead: 'Scan a barcode to check the grade, what drives it, and how a similar food compares.',
     lookup: 'Name or barcode', example: 'Try a sample scan',
     demo: 'See how a label turns into a grade and a side-by-side comparison. No camera needed.',
@@ -10,7 +10,7 @@ const COPY = {
     series: 'SCAN / READ / COMPARE', workspace: 'Choice workspace',
   },
   el: {
-    folio: 'ΔΙΑΒΑΣΕ ΤΗΝ ΕΤΙΚΕΤΑ', first: 'Τι έχει μέσα', last: 'το καλάθι σου;',
+    folio: 'ΔΙΑΒΑΣΕ ΤΗΝ ΕΤΙΚΕΤΑ', first: 'Διάβασε την ετικέτα.', last: 'Μάθε τι τρως.',
     lead: 'Σκάναρε τον γραμμωτό κώδικα για να δεις τη βαθμολογία, πώς προκύπτει και πώς συγκρίνεται με ένα παρόμοιο τρόφιμο.',
     lookup: 'Όνομα ή κωδικός', example: 'Δοκίμασε μια σάρωση',
     demo: 'Δες πώς μια ετικέτα γίνεται βαθμολογία και σύγκριση. Δεν χρειάζεται κάμερα.',
@@ -18,7 +18,7 @@ const COPY = {
     series: 'ΣΑΡΩΣΗ / ΕΤΙΚΕΤΑ / ΣΥΓΚΡΙΣΗ', workspace: 'Χώρος επιλογών',
   },
   de: {
-    folio: 'DAS ETIKETTENSTUDIO', first: 'Das steckt in', last: 'deinem Einkauf.',
+    folio: 'LEBENSMITTEL IM KLARTEXT', first: 'Lies das Etikett.', last: 'Wisse, was du isst.',
     lead: 'Scanne den Barcode. Sieh die Bewertung, ihre Gründe und den Vergleich mit einem ähnlichen Produkt.',
     lookup: 'Name oder Barcode', example: 'Probiere einen Scan aus',
     demo: 'So wird aus einem Etikett eine Bewertung und ein Vergleich. Ganz ohne Kamera.',
@@ -26,7 +26,7 @@ const COPY = {
     series: 'SCANNEN / LESEN / VERGLEICHEN', workspace: 'Produktauswahl',
   },
   es: {
-    folio: 'EL ESTUDIO DE ETIQUETAS', first: 'Mira qué hay en', last: 'tu cesta.',
+    folio: 'ETIQUETAS SIN MISTERIO', first: 'Lee la etiqueta.', last: 'Conoce lo que comes.',
     lead: 'Escanea un código de barras para ver la nota, sus motivos y cómo se compara con otro alimento similar.',
     lookup: 'Nombre o código', example: 'Prueba un escaneo',
     demo: 'Mira cómo una etiqueta se convierte en una nota y una comparación. Sin usar la cámara.',
@@ -34,7 +34,7 @@ const COPY = {
     series: 'ESCANEA / LEE / COMPARA', workspace: 'Espacio de elección',
   },
   fr: {
-    folio: 'LE STUDIO DES ÉTIQUETTES', first: 'Regardez dans', last: 'votre panier.',
+    folio: 'LES ÉTIQUETTES DÉCRYPTÉES', first: 'Lisez l’étiquette.', last: 'Sachez ce que vous mangez.',
     lead: 'Scannez un code-barres pour voir la note, ses raisons et la comparaison avec un produit similaire.',
     lookup: 'Nom ou code-barres', example: 'Essayez un scan',
     demo: 'Voyez comment une étiquette devient une note et un comparatif. Sans caméra.',
@@ -42,7 +42,7 @@ const COPY = {
     series: 'SCANNER / LIRE / COMPARER', workspace: 'Espace de choix',
   },
   it: {
-    folio: 'LO STUDIO DELLE ETICHETTE', first: 'Scopri cosa c’è nel', last: 'tuo carrello.',
+    folio: 'ETICHETTE IN CHIARO', first: 'Leggi l’etichetta.', last: 'Scopri cosa mangi.',
     lead: 'Scansiona il codice a barre per vedere il voto, i motivi e il confronto con un alimento simile.',
     lookup: 'Nome o codice a barre', example: 'Prova una scansione',
     demo: 'Scopri come un’etichetta diventa un voto e un confronto. Non serve la fotocamera.',
@@ -94,13 +94,20 @@ export function mountStudioHome(view) {
 
   const poster = node('div', 'fs-studio__poster');
   poster.setAttribute('aria-hidden', 'true');
-  const detail = node('p', 'fs-studio__folio', 'FS / 01');
+  const detail = node('p', 'fs-studio__folio', 'FOODSCAN / 01');
   const art = node('img', 'fs-studio__art');
-  art.src = '/assets/studio-shelf-v1.svg';
+  art.srcset = '/assets/editorial-groceries-small-v1.webp 520w, /assets/editorial-groceries-wide-v1.webp 960w';
+  art.sizes = '(max-height: 520px) and (min-width: 500px) and (max-width: 899px) 30vw, (min-width: 1200px) 590px, (min-width: 700px) 46vw, calc(100vw - 42px)';
+  art.src = '/assets/editorial-groceries-wide-v1.webp';
   art.alt = '';
-  art.width = 560;
-  art.height = 416;
+  art.width = 960;
+  art.height = 720;
+  art.fetchPriority = 'high';
   art.decoding = 'async';
+  art.addEventListener('error', () => {
+    art.removeAttribute('srcset');
+    art.src = '/assets/studio-shelf-v1.svg';
+  }, { once: true });
   poster.append(detail, art, node('p', 'fs-studio__series', t.series));
 
   workspace.className = 'fs-studio__workspace';

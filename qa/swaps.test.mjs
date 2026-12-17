@@ -47,7 +47,7 @@ test('measured on the catalogue: coverage and same-shelf figures, and the printe
 
 test('the Prices page uses the app design system: its tokens, light and dark, and the app dock with Prices as the current tab', () => {
   const html = fs.readFileSync(new URL('../prices/index.html', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../prices/prices-app-v88.css', import.meta.url), 'utf8');
-  assert.match(html, /prices-app-v88\.css"><link rel="stylesheet" href="\/foodscan-workbench-v1\.css"><\/head>/, 'the responsive layer follows the existing design system');
+  assert.match(html, /prices-app-v88\.css"><link rel="stylesheet" href="\/foodscan-workbench-v1\.css"><link rel="stylesheet" href="\/foodscan-editorial-v1\.css"><\/head>/, 'the responsive layer follows the existing design system');
   assert.match(html, /<nav class="dock fp-dock-expanded"[\s\S]*href="\/prices\/" aria-current="page"/);
   for (const [k, light, dark] of [['--bg', '#F4EFE2', '#050F0A'], ['--surface', '#FFFDF7', '#0D1F16'], ['--brand', '#0A5C3C', '#5EDBA0']]) { assert.ok(css.includes(`${k}:${light}`), k + ' light'); assert.ok(css.includes(`${k}:${dark}`), k + ' dark'); }
   const app = fs.readFileSync(new URL('../assets/app-V52SOTA1-v111.css', import.meta.url), 'utf8');

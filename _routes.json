@@ -54,6 +54,7 @@
     "/swap-impact-ui-v1.mjs",
     "/foodscan-studio-v1.css",
     "/foodscan-studio-v1.mjs",
-    "/foodscan-workbench-v1.css"
+    "/foodscan-workbench-v1.css",
+    "/foodscan-editorial-v1.css"
   ]
 }
