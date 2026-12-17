@@ -1,0 +1,257 @@
+/* Grocery Labels, Decoded. Type and photography at the entry;
+   scoped treatment of the rest of the interface. The original product
+   grade and the approved in-report switch have no selectors here. */
+:root{
+ --cover-ink:#172a23;
+ --cover-green:#214f3c;
+ --cover-muted:#52635a;
+ --cover-petal:#edf3e6;
+ --cover-paper:#fcfdf9;
+ --cover-line:#bac7b8;
+ --cover-citron:#d6ec9e;
+ --cover-focus:#306948;
+ --cover-display:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+ --cover-gutter:clamp(12px,2.4vw,36px);
+ --cover-shadow:0 24px 48px -31px #30423670;
+}
+:root[data-theme=dark]{
+ --cover-ink:#f2f6e8;
+ --cover-green:#cdebab;
+ --cover-muted:#c6d1c6;
+ --cover-petal:#253f33;
+ --cover-paper:#1a2e25;
+ --cover-line:#657969;
+ --cover-citron:#d6ec9e;
+ --cover-focus:#e0efa8;
+ --cover-shadow:0 24px 48px -31px #000b;
+}
+@media (prefers-color-scheme:dark) {
+ :root:not([data-theme]){
+  --cover-ink:#f2f6e8;--cover-green:#cdebab;--cover-muted:#c6d1c6;--cover-petal:#253f33;
+  --cover-paper:#1a2e25;--cover-line:#657969;--cover-focus:#e0efa8;
+ }
+}
+
+/* A crisp, light masthead replaces the old solid dark toolbar.
+   Product and comparison preserve their same native controls and sizes. */
+#app>.top,#app>.dock,body.fp-body>.fp-head,body.fp-body>.dock{
+ background:var(--cover-paper);border-color:var(--cover-line);
+ color:var(--cover-ink);box-shadow:0 10px 24px -19px #152b2270;
+}
+#app>.top .brand,.fp-body .fp-head .fp-logo{
+ color:var(--cover-ink);font-family:var(--cover-display);font-weight:780;letter-spacing:-.055em;
+}
+#app>.top .brand__mark,.fp-body .fp-head .fp-logo__icon{
+ background:#daefaf;color:#183a2a;border-color:#acc17e;
+ box-shadow:none;border-radius:11px;
+}
+#app>.top .brand__mark svg{color:#193d2d}
+#app>.top .top__nav a,#app>.dock>a[href],.fp-body .fp-head__nav a,.fp-body>.dock>a[href]{
+ color:var(--cover-muted);
+}
+#app>.top .top__nav a:hover,#app>.dock>a[href]:not(.dock__scan):hover,
+.fp-body .fp-head__nav a:hover,.fp-body>.dock>a[href]:not(.dock__scan):hover{
+ background:var(--cover-petal);color:var(--cover-ink);
+}
+#app>.top .top__nav a[aria-current="page"],#app>.dock>a[aria-current="page"]:not(.dock__scan),
+.fp-body .fp-head__nav a[aria-current="page"],.fp-body>.dock>a[aria-current="page"]:not(.dock__scan){
+ background:var(--cover-petal);color:var(--cover-green);box-shadow:inset 0 0 0 1px var(--cover-line);
+}
+#app>.top .top__scan,.fp-body .fp-head .fp-btn--primary{
+ background:#204e3a;color:#fffdf0;border-color:#46765a;box-shadow:none;
+}
+#app>.dock .dock__scan>span,.fp-body>.dock .dock__scan>span{
+ background:#204e3a;color:#e5f7c7;border-color:#64886d;
+ box-shadow:0 0 0 3px var(--cover-paper),0 0 0 4px var(--cover-line);
+}
+#app>.top .langswitch,.fp-body .fp-head .fp-lang{
+ background:var(--cover-petal);color:var(--cover-ink);border-color:var(--cover-line);
+}
+#app>.top .langswitch__btn,.fp-body .fp-head .fp-logo__suffix{color:var(--cover-muted)}
+#app>.top .langswitch__btn.is-on{
+ color:var(--cover-green);background:var(--cover-paper);box-shadow:0 0 0 1px var(--cover-line);
+}
+#app>.top :is(a,button):focus-visible,#app>.dock a:focus-visible,
+.fp-body .fp-head :is(a,button):focus-visible,.fp-body>.dock a:focus-visible{
+ outline:2px solid var(--cover-focus);outline-offset:3px;
+}
+@media(min-width:1080px){
+ #app>.top .top__nav{margin-inline:auto}
+}
+
+/* Lead with the simple outcome and one real action. The picture fills a
+   single, crisp framed panel and doesn't obscure the primary phone controls. */
+#view>.view>.fs-studio{
+ --cover-radius:clamp(17px,2.1vw,30px);
+ width:min(1280px,calc(100% - var(--cover-gutter)*2));
+ grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);
+ border-radius:var(--cover-radius);border-color:var(--cover-line);
+ box-shadow:var(--cover-shadow);background:var(--cover-paper);
+}
+#view>.view>.fs-studio :is(.fs-studio__entry,.fs-studio__tools){min-width:0}
+#view>.view>.fs-studio .fs-studio__entry{
+ padding:clamp(19px,4vw,48px) clamp(18px,4.4vw,64px);
+}
+#view>.view>.fs-studio .fs-studio__eyebrow{
+ display:inline-flex;align-items:center;gap:7px;min-height:26px;
+ margin:0 0 clamp(12px,2vw,24px);padding:4px 8px;
+ border:1px solid var(--cover-line);border-radius:5px;background:var(--cover-petal);
+ color:var(--cover-green);font-size:.68rem;letter-spacing:.11em;
+}
+#view>.view>.fs-studio .fs-studio__eyebrow::before{height:9px;flex-basis:23px}
+#view>.view>.fs-studio h1{
+ margin:0;max-width:none;color:var(--cover-ink);
+ font:815 clamp(2.4rem,4.55vw,4.6rem)/.99 var(--cover-display);letter-spacing:-.073em;text-wrap:pretty;
+}
+#view>.view>.fs-studio h1 em{
+ margin-top:.045em;font-style:normal;color:var(--cover-green);
+ font-weight:690;letter-spacing:-.07em;
+}
+#view>.view>.fs-studio .lead{
+ max-width:42ch;margin:clamp(12px,1.6vw,20px) 0 clamp(17px,2.3vw,26px);
+ font-size:clamp(.96rem,1.5vw,1.17rem);line-height:1.55;color:var(--cover-muted);
+}
+#view>.view>.fs-studio .scanbox{max-width:none}
+#view>.view>.fs-studio .scanbox>.btn{
+ min-height:54px;background:var(--cover-citron);color:#163929;
+ border:1px solid #97bc68;border-radius:10px;box-shadow:0 4px 0 #92b867;
+}
+#view>.view>.fs-studio .scanbox>.btn:hover{background:#e5f5b5}
+#view>.view>.fs-studio .scanbox>.btn:active{box-shadow:0 2px 0 #92b867}
+#view>.view>.fs-studio .finder{
+ background:var(--cover-petal);border-color:var(--cover-line);border-radius:10px;
+}
+#view>.view>.fs-studio .finder input{color:var(--cover-ink)}
+#view>.view>.fs-studio .finder input::placeholder{color:var(--cover-muted)}
+#view>.view>.fs-studio .finder button{
+ background:var(--cover-paper);color:var(--cover-green);border-color:var(--cover-line);box-shadow:none;
+}
+#view>.view>.fs-studio .finder button:hover{background:#214f3c;color:#fffdf0}
+#view>.view>.fs-studio :is(a,button,input):focus-visible{outline-color:var(--cover-focus)}
+#view>.view>.fs-studio .fs-studio__poster{
+ background:#315742;border:0;border-radius:calc(var(--cover-radius) - 7px);
+ margin:7px 7px 7px 0;min-height:clamp(310px,36vw,534px);height:auto;align-content:stretch;
+}
+#view>.view>.fs-studio .fs-studio__art{
+ position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;
+ object-fit:cover;object-position:49% 54%;transform:none;
+}
+#view>.view>.fs-studio .fs-studio__folio{
+ inset:10px auto auto 10px;background:#fffaf0;color:#23372b;border-color:#e4ebd0;border-radius:4px;
+ box-shadow:0 4px 14px #14382955;
+}
+#view>.view>.fs-studio .fs-studio__series{
+ inset:auto 10px 10px auto;background:#19382ee8;color:#f6f7e9;
+ border:1px solid #c0d0b38c;border-radius:4px;padding:4px 7px;
+}
+#view>.view>.fs-studio .fs-studio__tools{
+ border-top:1px solid var(--cover-line);
+ background:var(--cover-paper);padding:10px clamp(13px,3vw,29px);
+}
+#view>.view>.fs-studio .tryrow>span{color:var(--cover-muted)}
+#view>.view>.fs-studio .tryrow>a{
+ background:var(--cover-petal);color:var(--cover-ink);border-color:var(--cover-line);
+}
+#view>.view>.fs-studio .fs-studio__workspace{min-height:44px;color:var(--cover-green);border-color:var(--cover-line)}
+#view>.view>.fs-studio>.trustrow{background:var(--cover-petal);border-color:var(--cover-line)}
+#view>.view>.fs-studio>.trustrow li{color:var(--cover-muted)}
+#view>.view>.fs-studio+.fs98-hub{background:var(--cover-paper);border-color:var(--cover-line);border-block-start:4px solid var(--cover-green)}
+@media(min-width:1080px){
+ #view>.view>.fs-studio .scanbox{grid-template-columns:minmax(185px,.91fr) minmax(0,1.09fr);gap:8px}
+ #view>.view>.fs-studio .scanbox>.btn{padding-inline:11px;gap:7px}
+ #view>.view>.fs-studio .finder{margin-top:0}
+ #view>.view>.fs-studio .finder__msg{grid-column:1/-1}
+}
+@media (max-width:699px){
+ #view>.view>.fs-studio{
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"entry" "poster" "tools" "trust";
+ }
+ #view>.view>.fs-studio .fs-studio__entry{padding:16px clamp(15px,4.9vw,28px) 11px}
+ #view>.view>.fs-studio .fs-studio__eyebrow{margin-bottom:9px;font-size:.63rem}
+ #view>.view>.fs-studio h1{font-size:clamp(2rem,9.25vw,3.8rem);letter-spacing:-.069em}
+ #view>.view>.fs-studio .lead{margin:10px 0 13px;font-size:.93rem;line-height:1.44}
+ #view>.view>.fs-studio .fs-studio__poster{
+  min-height:0;height:clamp(122px,41vw,268px);margin:0 6px 6px;object-position:center;
+ }
+ #view>.view>.fs-studio .fs-studio__art{object-position:center 55%}
+ #view>.view>.fs-studio .fs-studio__folio{inset:6px auto auto 6px;font-size:.57rem}
+ #view>.view>.fs-studio .fs-studio__series{inset:auto 6px 6px auto;font-size:.56rem}
+}
+@media (min-width:500px) and (max-width:899px) and (max-height:520px){
+ #view>.view>.fs-studio{
+  grid-template-columns:minmax(0,1.54fr) minmax(0,.66fr);
+  grid-template-areas:"entry poster" "tools tools" "trust trust";
+ }
+ #view>.view>.fs-studio .fs-studio__entry{padding:9px clamp(12px,3vw,24px)}
+ #view>.view>.fs-studio .fs-studio__eyebrow{margin-bottom:6px;min-height:19px}
+ #view>.view>.fs-studio h1{font-size:clamp(2rem,5.6vw,3rem)}
+ #view>.view>.fs-studio .lead{margin:7px 0 8px;font-size:.885rem;line-height:1.34}
+ #view>.view>.fs-studio .fs-studio__poster{min-height:0;height:auto;margin:5px 5px 5px 0}
+ #view>.view>.fs-studio .finder{margin:0}
+}
+
+/* Carry the cover's visual hierarchy through the next decision, without
+   changing the product evidence or which comparison values are available. */
+body:is([data-route=home],[data-route=search],[data-route=foods],[data-route=me],[data-route=compare],[data-route=demo],[data-route=how]),body.fp-body{
+ background:radial-gradient(ellipse at 86% 0%,var(--cover-petal),transparent 55%),var(--cover-paper);
+ color:var(--cover-ink);
+}
+#view .fs-lookup,#view .ws-page__head,#view .page:has(#rules-title)>.page__title,
+body.fp-body:not(.fp-has-code) .fp-hero{
+ background:var(--cover-petal);border-color:var(--cover-line);
+ border-block-start:1px solid var(--cover-line);box-shadow:none;
+}
+#view .fs-lookup__index{color:var(--cover-green)}
+#view .fs-lookup .page__title,#view .ws-page__head .page__title,#view .page:has(#rules-title)>.page__title,
+#view .vs2>.vs2__title,body.fp-body:not(.fp-has-code) .fp-hero h1{
+ color:var(--cover-ink);font-family:var(--cover-display);
+ font-weight:780;letter-spacing:-.061em;
+}
+#view .fs-lookup .finder{
+ background:var(--cover-paper);border-color:var(--cover-line);border-radius:8px;
+}
+#view .fs-lookup .finder input{color:var(--cover-ink)}
+#view .fs-lookup .finder input::placeholder,#view .fs-lookup__help,#view .ws-page__lead{color:var(--cover-muted)}
+#view .fs-lookup .finder button,body.fp-body #fpSubmit{
+ background:#214f3c;color:#eff8de;box-shadow:none;
+}
+#view .fs-lookup__scan{color:var(--cover-green)}
+#view .page:has(>#results) #results :is(.block,.prow),#view .ws-page :is(.card,.empty,.prow),
+#view .page:has(#rules-title)>.card,#view .vs2>.card,#view .vs2 .vs2__head,
+body.fp-body :is(.fp-searchbox,.fp-note-card,.fp-empty,.fp-stat,.fp-offer){
+ background:var(--cover-paper);border-color:var(--cover-line);box-shadow:none;
+}
+#view .page:has(>#results) #results .opt{
+ background:var(--cover-petal);color:var(--cover-ink);border-color:var(--cover-line);
+}
+#view .vs2>.vs2__line{
+ background:var(--cover-petal);border-inline-start-color:var(--cover-green);color:var(--cover-ink);
+}
+#view .report__bar>.icon-btn{background:var(--cover-paper);border-color:var(--cover-line)}
+#view .report__side>.card,#view .report__side>.fs76-details{border-color:var(--cover-line)}
+#view .scan.no-camera{
+ background-color:#234c38;
+ background-image:
+  linear-gradient(90deg,#dce9b022 1px,transparent 1px),
+  linear-gradient(#dce9b022 1px,transparent 1px);
+ background-size:32px 32px;
+}
+#view .scan.no-camera .scan__top h1{
+ font-family:var(--cover-display);color:#f5f8e9;letter-spacing:-.045em;
+}
+#view .scan.no-camera .scan__hint{background:#e5efc4;border-color:#acc17e;color:#25382b}
+#view .scan.no-camera .scan__panel{background:#204632;border-color:#98b28e}
+#view .scan.no-camera .finder{background:#fcfdf5;border-color:#a1bb82}
+body.fp-body .fp-hero__art{
+ background:#285743;border:1px solid #769885;color:#f5f7df;
+}
+body.fp-body .fp-hero h1 em{color:var(--cover-green);font-style:normal}
+body.fp-body .fp-hero__chips span,.fp-body .fp-inputwrap{
+ background:var(--cover-paper);border-color:var(--cover-line);
+}
+#view .page.demo .demo__hero,#view .page.prose>.page__title{
+ background:var(--cover-petal);border-color:var(--cover-line);
+}
+@media (prefers-reduced-motion:reduce){
+ #view>.view>.fs-studio .scanbox>.btn:active{transform:none}
+}
