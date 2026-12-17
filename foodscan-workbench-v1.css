@@ -1,0 +1,406 @@
+/* FoodScan Workbench · a single responsive frame for the native app.
+   All grade evidence, product decisions, and comparison calculations are
+   deliberately excluded. Only utility screens and their surroundings opt in. */
+:root {
+  --wb-ink:#18392f;
+  --wb-muted:#4b6255;
+  --wb-paper:#fcf9ef;
+  --wb-layer:#eee9d9;
+  --wb-border:#b3b8a2;
+  --wb-pine:#193c32;
+  --wb-accent:#225e49;
+  --wb-gold:#fae3a0;
+  --wb-focus:#8f5b11;
+  --wb-shadow:0 12px 30px -22px #1a332a72;
+  --wb-gutter:clamp(12px,2.4vw,36px);
+  --wb-rad:clamp(15px,2.4vw,27px);
+  --wb-qr:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 9px);
+}
+:root[data-theme=dark] {
+  --wb-ink:#f4eedc;
+  --wb-muted:#c1cebf;
+  --wb-paper:#1a3028;
+  --wb-layer:#263e34;
+  --wb-border:#657b6a;
+  --wb-accent:#e0e9bc;
+  --wb-focus:#f7d786;
+  --wb-shadow:0 12px 30px -22px #000b;
+}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme]){
+    --wb-ink:#f4eedc;--wb-muted:#c1cebf;--wb-paper:#1a3028;--wb-layer:#263e34;
+    --wb-border:#657b6a;--wb-accent:#e0e9bc;--wb-focus:#f7d786;
+  }
+}
+
+/* App chrome. Share the actual current/pressed controls and touch treatment
+   with the separate price entry; the camera still owns the full screen. */
+#app>.top,#app>.dock,body.fp-body>.fp-head,body.fp-body>.dock {
+  background:#18382f;color:#f8efd8;border-color:#58705d;
+}
+#app>.top .brand,.fp-body .fp-head .fp-logo{color:#f9f0d7}
+#app>.top .brand__mark,.fp-body .fp-head .fp-logo__icon{color:#213b2e;background:#f8e3a3;border:1px solid #fbecc7}
+#app>.top .top__nav a,#app>.dock>a[href],.fp-body .fp-head__nav a,.fp-body>.dock>a[href]{color:#e1e9d8}
+#app>.top .top__nav a[aria-current="page"],#app>.dock>a[aria-current="page"]:not(.dock__scan),
+.fp-body .fp-head__nav a[aria-current="page"],.fp-body>.dock>a[aria-current="page"]:not(.dock__scan){
+  background:#355646;color:#ffeab3;box-shadow:inset 0 0 0 1px #8da381;
+}
+#app>.top .top__scan,#app>.dock .dock__scan>span,.fp-body>.dock .dock__scan>span{
+  background:#ffe5a0;color:#1c3c2d;border-color:#fbefbf;
+}
+#app>.top :is(a,button):focus-visible,#app>.dock a:focus-visible,
+.fp-body .fp-head :is(a,button):focus-visible,.fp-body>.dock a:focus-visible {outline:2px solid #ffe593;outline-offset:3px}
+@media (min-width:900px) and (max-width:1079px) {
+  body.fp-body .fp-head__row{gap:9px}
+  body.fp-body .fp-head__nav{gap:2px}
+  body.fp-body .fp-head__nav a{font-size:.875rem;padding-inline:8px;white-space:nowrap}
+}
+@media (max-width:899px) {
+  #app>.dock.fp-dock-expanded,.fp-body>.dock.fp-dock-expanded{
+    min-height:64px;height:64px;box-sizing:border-box;padding:5px 3px;
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:0;
+    border-radius:17px;width:min(590px,calc(100% - 18px));max-width:calc(100% - 18px);
+    left:9px;right:9px;
+  }
+  #app>.dock.fp-dock-expanded>a:not(.dock__scan),.fp-body>.dock.fp-dock-expanded>a:not(.dock__scan){
+    min-height:44px;border-radius:11px;line-height:1.13;
+  }
+  #app>.dock .dock__scan>span,.fp-body>.dock .dock__scan>span{box-shadow:0 0 0 2px #285148,0 0 0 3px #ffdfa0}
+}
+@media (max-width:359px) {
+  #app>.dock.fp-dock-expanded>a:not(.dock__scan),.fp-body>.dock.fp-dock-expanded>a:not(.dock__scan){
+    overflow-wrap:anywhere;padding-inline:1px;font-size:.62rem;
+  }
+  #app>.dock.fp-dock-expanded .dock__scan>span,.fp-body>.dock.fp-dock-expanded .dock__scan>span{width:44px;height:44px}
+}
+
+/* Shelf versus work surface: artwork follows the practical actions on a
+   small screen. Tablets get two columns without a desktop-sized title. */
+#view>.view>.fs-studio{
+  width:min(1280px,calc(100% - var(--wb-gutter)*2));box-shadow:var(--wb-shadow);
+  border-color:var(--wb-border);background:var(--wb-paper);
+}
+#view>.view>.fs-studio h1{color:var(--wb-ink)}
+#view>.view>.fs-studio :is(.lead,.fs-studio__eyebrow){color:var(--wb-muted)}
+#view>.view>.fs-studio .scanbox>.btn {
+  outline-offset:3px;
+  background:linear-gradient(180deg,#24513f,#1b493d);
+  border-color:#4a745e;
+}
+#view>.view>.fs-studio .finder{border-color:var(--wb-border);background:var(--wb-layer)}
+#view>.view>.fs-studio .fs-studio__tools{border-top-color:var(--wb-border)}
+#view>.view>.fs-studio .tryrow>a{background:var(--wb-paper)}
+#view>.view>.fs-studio>.trustrow{background:var(--wb-layer);border-radius:0 0 calc(var(--wb-rad) - 1px) calc(var(--wb-rad) - 1px)}
+#view>.view>.fs-studio>.trustrow li{color:var(--wb-muted)}
+#view>.view>.fs-studio+.fs98-hub{
+  width:min(1280px,calc(100% - var(--wb-gutter)*2));background:var(--wb-paper);box-shadow:none;
+  border-top:3px solid var(--wb-accent);
+}
+@media (min-width:700px) and (max-width:899px) {
+  #view>.view>.fs-studio{
+    grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
+    grid-template-areas:"entry poster" "tools tools" "trust trust";
+  }
+  #view>.view>.fs-studio h1{font-size:clamp(2.5rem,5.7vw,3.8rem)}
+  #view>.view>.fs-studio .fs-studio__poster{height:auto;min-height:0;margin:7px 7px 7px 0}
+  #view>.view>.fs-studio .fs-studio__art{max-width:none;transform:none;width:100%}
+  #view>.view>.fs-studio .tryrow>span{flex:0 0 100%}
+}
+@media (max-width:699px) {
+  #view>.view>.fs-studio{grid-template-areas:"entry" "tools" "poster" "trust"}
+  #view>.view>.fs-studio .fs-studio__entry{padding-bottom:9px}
+  #view>.view>.fs-studio .fs-studio__tools{padding-block:8px;gap:7px;border-top:0}
+  #view>.view>.fs-studio .fs-studio__poster{margin-top:4px;height:clamp(110px,35vw,230px)}
+  #view>.view>.fs-studio .fs-studio__art{width:min(88%,410px)}
+}
+@media (max-width:520px) {
+  #view>.view>.fs-studio .tryrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view>.view>.fs-studio .tryrow>span{grid-column:1/-1}
+  #view>.view>.fs-studio .fs-studio__workspace{min-height:44px}
+}
+
+/* The actual Search form and status remain in DOM, grouped in an ink-on-
+   paper console. Results, empty states and suggestions share one hierarchy. */
+#view .page:has(>#results){
+  max-width:1100px;
+}
+#view .fs-lookup{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;
+  gap:clamp(16px,3vw,34px);padding:clamp(14px,3.6vw,32px);
+  background:var(--wb-paper);color:var(--wb-ink);border:1px solid var(--wb-border);
+  border-block-start:5px solid var(--wb-accent);border-radius:var(--wb-rad);box-shadow:var(--wb-shadow);
+}
+.fs-lookup__intro,.fs-lookup__action{min-width:0}
+.fs-lookup__index{
+  display:flex;align-items:center;gap:8px;margin:0 0 9px;color:var(--wb-muted);
+  font:700 .69rem/1.35 var(--font-mono,monospace);letter-spacing:.13em;
+}
+.fs-lookup__index::before{content:"";flex:0 0 25px;height:11px;background:var(--wb-qr)}
+#view .fs-lookup .page__title{
+  margin:0;color:var(--wb-ink);font-size:clamp(2.45rem,6.6vw,4.35rem);
+  line-height:.97;letter-spacing:-.043em;
+}
+.fs-lookup__help{margin:8px 0 0;max-width:42ch;color:var(--wb-muted);line-height:1.5}
+#view .fs-lookup .finder {
+  margin:0;padding:4px;box-sizing:border-box;min-width:0;
+  display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:4px;
+  border:1px solid var(--wb-border);border-radius:11px;background:var(--wb-layer);box-shadow:none;
+}
+#view .fs-lookup .finder input{width:100%;min-width:0;padding-inline:9px;color:var(--wb-ink);font-size:16px}
+#view .fs-lookup .finder input::placeholder{color:var(--wb-muted);opacity:1}
+#view .fs-lookup .finder button {
+  min-height:46px;min-width:0;width:46px;padding:0;
+  background:#214d3d;color:#fff4d5;border:1px solid #537563;border-radius:7px;
+}
+#view .fs-lookup .finder__msg{margin-block:0;min-height:0}
+#view .fs-lookup .finder__msg:not(:empty){margin-block:6px;min-height:1.25em}
+.fs-lookup__scan{
+  display:inline-flex;align-items:center;gap:5px;min-height:44px;margin-top:3px;
+  padding-inline:5px;color:var(--wb-accent);font-weight:750;
+  font-size:.84rem;text-decoration:underline;text-underline-offset:3px;
+}
+.fs-lookup__scan::after{content:"→";text-decoration:none}
+#view :is(.fs-lookup,.page.ws-page,.page:has(#rules-title)) :is(a,button,input,summary,select):focus-visible{
+  outline:2px solid var(--wb-focus);outline-offset:3px;
+}
+#view .page:has(>#results) #results{min-width:0}
+#view .page:has(>#results) #results>.block {
+  border:1px solid var(--wb-border);border-radius:var(--wb-rad);background:var(--wb-paper);box-shadow:none;
+}
+#view .page:has(>#results) #results .block__title{color:var(--wb-ink);font-size:clamp(1.28rem,4vw,1.72rem)}
+#view .page:has(>#results) #results .opt{background:var(--wb-layer);color:var(--wb-ink);border-color:var(--wb-border)}
+#view .page:has(>#results) #results>.plist{display:grid;gap:8px;min-width:0}
+#view .page:has(>#results) #results .prow{
+  min-width:0;background:var(--wb-paper);border:1px solid var(--wb-border);border-radius:14px;
+}
+#view .page:has(>#results) #results .prow__text{min-width:0;overflow-wrap:anywhere}
+@media (min-width:940px) {
+  #view .page:has(>#results) #results>.plist{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:699px) {
+  #view .fs-lookup{grid-template-columns:minmax(0,1fr);gap:12px}
+}
+
+/* Personal workspace and settings: persistent local tools look like the
+   same notebook, not another site. Only the larger layout changes columns. */
+#view .ws-page{max-width:1100px;gap:14px}
+#view .ws-page__head,#view .page:has(#rules-title)>.page__title {
+  margin:0;padding:clamp(15px,3.5vw,29px);min-width:0;
+  background:var(--wb-paper);border:1px solid var(--wb-border);border-radius:var(--wb-rad);
+  border-block-start:5px solid var(--wb-accent);color:var(--wb-ink);
+}
+#view .ws-page__head{grid-template-columns:minmax(0,1fr)}
+#view .ws-page__head .page__title,#view .page:has(#rules-title)>.page__title{
+  font-size:clamp(1.87rem,5vw,3.4rem);line-height:1.03;color:var(--wb-ink);letter-spacing:-.042em;
+}
+#view .ws-page__head .page__title{margin:0}
+#view .ws-page__lead{color:var(--wb-muted);margin:0}
+#view .ws-page #tabs [role="tab"]{min-height:44px;min-width:0;overflow-wrap:anywhere}
+#view .ws-page #panel{min-width:0}
+#view .ws-page :is(.card,.empty,.prow),#view .page:has(#rules-title)>.card{
+  border:1px solid var(--wb-border);border-radius:var(--wb-rad);background:var(--wb-paper);box-shadow:none;
+}
+#view .ws-page .empty{padding:clamp(18px,5vw,38px)}
+#view .page:has(#rules-title)>.card[aria-labelledby="rules-title"]{border-inline-start:5px solid var(--wb-accent)}
+#view .page:has(#rules-title)>.card .card__head{flex-wrap:wrap}
+#view .page:has(#rules-title)>.card select{max-inline-size:100%}
+@media (min-width:1000px){
+  #view .page:has(#rules-title){max-width:1100px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:17px}
+  #view .page:has(#rules-title)>:not(.card),#view .page:has(#rules-title)>.card[aria-labelledby="rules-title"]{grid-column:1/-1}
+}
+
+/* Report surroundings, never the grade or the single in-report switch.
+   Standalone comparison gets aligned product columns and smaller, readable
+   blocks on narrow screens without changing content or which option wins. */
+#view .report__bar>.icon-btn{border-color:var(--wb-border);background:var(--wb-paper)}
+#view .report__bar :where(a,button):focus-visible{outline:2px solid var(--wb-focus);outline-offset:2px}
+#view .report__side>.card,#view .report__side>.fs76-details{
+  border-color:var(--wb-border);box-shadow:var(--wb-shadow);
+}
+#view .page.vs2{max-width:1040px}
+#view .vs2>.eyebrow{
+  margin-bottom:0;color:var(--wb-muted);font-family:var(--font-mono,monospace);letter-spacing:.12em;
+}
+#view .vs2>.vs2__title{
+  margin:0;color:var(--wb-ink);font-size:clamp(1.75rem,4.7vw,3.3rem);
+  line-height:1.03;letter-spacing:-.036em;text-wrap:pretty;overflow-wrap:anywhere;
+}
+#view .vs2>.vs2__title span{color:var(--wb-muted);font-size:.66em;font-style:italic}
+#view .vs2 .vs2__head,#view .vs2>.card{
+  border:1px solid var(--wb-border);border-radius:var(--wb-rad);background:var(--wb-paper);box-shadow:none;
+}
+#view .vs2>.vs2__line{
+  max-width:none;padding:12px clamp(11px,3vw,19px);border-inline-start:4px solid var(--wb-accent);
+  border-radius:0 10px 10px 0;background:var(--wb-layer);color:var(--wb-ink);
+}
+#view .vs2 .vs2__name{overflow-wrap:anywhere}
+#view .vs2 .vs2__head:focus-visible{outline:2px solid var(--wb-focus);outline-offset:2px}
+@media (max-width:400px) {
+  #view .vs2 .vs2__heads{column-gap:5px}
+  #view .vs2 .vs2__head{padding:11px 9px;border-radius:13px}
+}
+
+/* Camera / manual: the actual scanner remains native. A short viewport
+   gets a proportionate reticle and access to all manual controls. */
+#view .scan.no-camera{
+  color:#f8eed5;background-color:#14372d;
+  background-image:linear-gradient(#94ac951b 1px,transparent 1px),linear-gradient(90deg,#94ac951b 1px,transparent 1px);
+}
+#view .scan.no-camera .scan__hint {
+  max-width:min(580px,calc(100% - 24px));width:100%;margin-top:clamp(16px,5vh,57px);
+  margin-bottom:9px;min-width:0;background:#f8e6ab;border:1px solid #bc9e59;color:#312e1b;
+  border-radius:11px;line-height:1.4;
+}
+#view .scan.no-camera .scan__panel{
+  max-width:min(580px,calc(100% - 24px));width:100%;min-width:0;
+  background:#244c3c;border:1px solid #6c9077;
+  border-radius:16px;padding:12px;gap:8px;
+}
+#view .scan.no-camera .finder {
+  border-radius:10px;padding:6px;grid-template-columns:minmax(0,1fr) 46px;gap:6px;
+  background:#fbf5e4;border:1px solid #93ad94;
+}
+#view .scan.no-camera #manual label[for="digits"] {
+  /* Bring the existing label into view; no duplicate text or new form. */
+  position:static;grid-column:1/-1;width:auto;height:auto;margin:0;
+  clip:auto;overflow:visible;white-space:normal;padding:2px 6px 0;
+  font:750 .78rem/1.26 var(--font-ui,system-ui,sans-serif);color:#284b39;
+}
+#view .scan.no-camera .finder input{color:#19392e;padding-inline:8px}
+#view .scan.no-camera .finder button{min-width:0;width:46px;min-height:44px;background:#215440;color:#fff4d6}
+#view .scan.no-camera .scan__alts{
+  display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+}
+#view .scan.no-camera .scan__alts .btn {padding:6px;min-height:44px;line-height:1.18}
+@media (max-height:510px) {
+  #view .scan:not(.no-camera){--wb-reticle:min(46vw,220px,39dvh)}
+  #view .scan:not(.no-camera) .scan__frame{top:36%;width:var(--wb-reticle);border-radius:16px}
+  #view .scan:not(.no-camera) .scan__hint{top:calc(36% + var(--wb-reticle)/2.9 + 6px);font-size:.875rem;line-height:1.3}
+  #view .scan:not(.no-camera) .scan__panel{gap:4px;padding-block:4px calc(6px + env(safe-area-inset-bottom))}
+  #view .scan.no-camera .scan__hint{margin-top:9px}
+}
+@media (max-width:330px) {
+  #view .scan.no-camera .scan__alts .btn{font-size:.85rem}
+}
+
+/* Prices is a separately served page; native barcode matching, country
+   controls, prices/dates and basket state all stay in their original code. */
+body.fp-body .fp-head .fp-logo__suffix,body.fp-body .fp-head .fp-lang{color:#e5eedc}
+body.fp-body .fp-head .fp-lang{background:#294d3f;border:1px solid #71907a;min-height:40px}
+body.fp-body .fp-head .fp-btn--primary{background:#fae3a0;color:#16382b;border-radius:9px}
+body.fp-body #fpMain>.fp-frame{width:min(1210px,calc(100% - var(--wb-gutter)*2))}
+body.fp-body:not(.fp-has-code) .fp-hero{
+  position:relative;min-width:0;margin:clamp(12px,2.4vw,25px) 0 0;padding:clamp(13px,3.8vw,33px);
+  background:var(--wb-paper);color:var(--wb-ink);border:1px solid var(--wb-border);
+  border-block-start:5px solid var(--wb-accent);border-radius:var(--wb-rad);gap:clamp(12px,3vw,38px);
+}
+body.fp-body:not(.fp-has-code) .fp-hero h1 {
+  margin:8px 0 0;line-height:1.03;font-size:clamp(2rem,4.6vw,3.5rem);color:var(--wb-ink);text-wrap:balance;
+}
+body.fp-body:not(.fp-has-code) .fp-hero h1 em{color:var(--wb-accent)}
+body.fp-body .fp-hero .fp-lead{margin:8px 0 10px;color:var(--wb-muted)}
+body.fp-body .fp-hero .fp-eyebrow{color:var(--wb-muted)}
+body.fp-body .fp-hero__art{
+  height:auto;min-height:153px;align-self:stretch;border-radius:14px;box-shadow:none;
+  background:
+    linear-gradient(#9fb68b25 1px,transparent 1px) 0 0/24px 24px,
+    linear-gradient(90deg,#9fb68b25 1px,transparent 1px) 0 0/24px 24px,
+    #214537;
+}
+body.fp-body .fp-art__symbol{color:#f7d888}
+body.fp-body .fp-hero__chips span{padding:4px 9px;border-radius:7px;color:var(--wb-ink);background:var(--wb-layer)}
+body.fp-body .fp-topbar{margin-block:15px 10px}
+body.fp-body .fp-switch{border-color:var(--wb-border);background:var(--wb-layer);border-radius:12px}
+body.fp-body .fp-switch button{min-height:44px;color:var(--wb-muted);border-radius:8px;font-size:.89rem}
+body.fp-body .fp-switch button.is-active{background:var(--wb-paper);color:var(--wb-ink)}
+body.fp-body :is(.fp-searchbox,.fp-note-card,.fp-empty,.fp-stat,.fp-offer){
+  background:var(--wb-paper);border-color:var(--wb-border);border-radius:var(--wb-rad);box-shadow:none;
+}
+body.fp-body .fp-searchbox{border-inline-start:5px solid var(--wb-accent)}
+body.fp-body .fp-inputwrap{background:var(--wb-layer);border-color:var(--wb-border);border-radius:9px}
+body.fp-body .fp-inputwrap input{color:var(--wb-ink)}
+body.fp-body #fpSubmit{min-height:44px;background:#20523f;color:#fff4d5;border-radius:9px}
+@media (max-width:700px) {
+  body.fp-body .fp-topbar{align-items:flex-start;gap:6px}
+  body.fp-body .fp-hero__art{display:none}
+}
+@media (max-width:359px) {
+  body.fp-body .fp-switch button{padding-inline:7px}
+  body.fp-body .fp-head__row{gap:5px;flex-wrap:nowrap}
+}
+
+/* Editorial help uses the same surface and typography. Never restyle any
+   grade displayed in the tour or method examples. */
+#view .page.prose>.page__title,#view .page.demo .demo__hero{
+  border-radius:var(--wb-rad);border:1px solid var(--wb-border);
+  border-block-start:5px solid var(--wb-accent);background:var(--wb-paper);
+}
+#view .page.prose>.page__title{
+  margin-block:0;padding:clamp(13px,4vw,26px);color:var(--wb-ink);
+  font-size:clamp(1.9rem,5.7vw,3.5rem);line-height:1.05;
+}
+#view .page.demo .demo__hero{padding:clamp(12px,3vw,29px)}
+#view .page.demo .demo__copy h1{color:var(--wb-ink);text-wrap:balance}
+@media(prefers-reduced-motion:reduce) {
+  #view .fs-lookup :is(a,button,input),body.fp-body #fpSubmit{transition:none}
+}
+
+/* A phone held sideways is much shorter than a tablet. Keep both lookup
+   actions above the fixed dock, and let the existing content scroll below. */
+@media (min-width:500px) and (max-width:899px) and (max-height:520px){
+  body:is([data-route="home"],[data-route="search"]) #app>.top{height:47px;margin-top:6px}
+  #view>.view>.fs-studio{
+    margin-top:7px;grid-template-columns:minmax(0,1.55fr) minmax(0,.65fr);
+    grid-template-areas:"entry poster" "tools tools" "trust trust";
+  }
+  #view>.view>.fs-studio .fs-studio__entry{padding:10px clamp(11px,3vw,25px)}
+  #view>.view>.fs-studio h1{font-size:clamp(2rem,5.75vw,3rem)}
+  #view>.view>.fs-studio .fs-studio__eyebrow{margin-bottom:6px;font-size:.66rem}
+  #view>.view>.fs-studio .lead{margin:8px 0 9px;font-size:.9rem;line-height:1.32}
+  #view>.view>.fs-studio .fs-studio__poster{height:auto;min-height:0;margin:6px 6px 6px 0}
+  #view>.view>.fs-studio .fs-studio__art{max-width:none;transform:none;width:100%}
+  #view>.view>.fs-studio .scanbox{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:7px}
+  #view>.view>.fs-studio .scanbox>.btn{
+    display:flex;gap:6px;min-height:51px;height:auto;padding:5px 8px;line-height:1.2;font-size:.88rem;
+  }
+  #view>.view>.fs-studio .scanbox>.btn svg{width:18px;flex:none}
+  #view>.view>.fs-studio .fs-studio__arrow{display:none}
+  #view>.view>.fs-studio .finder{margin:0;grid-template-columns:minmax(0,1fr) 40px;gap:2px;padding-inline:3px}
+  #view>.view>.fs-studio .finder button{width:40px}
+  #view>.view>.fs-studio .finder__msg{grid-column:1/-1}
+  #view .fs-lookup{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:12px;padding:12px}
+  #view .fs-lookup .page__title{font-size:clamp(2rem,5.6vw,3.2rem)}
+}
+
+/* Keep the two real products in view together on handheld comparisons.
+   Scores, attribution chips and prices remain part of each existing link. */
+@media (max-width:599px){
+  #view .page.vs2{row-gap:12px}
+  #view .vs2>.vs2__title{font-size:clamp(1.38rem,5.25vw,1.9rem)}
+  #view .vs2>.vs2__heads{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #view .vs2 .vs2__vs{display:none} /* redundant, aria-hidden divider */
+  #view .vs2 .vs2__head{grid-template-columns:minmax(0,1fr) 40px;align-content:start;gap:6px;padding:8px}
+  #view .vs2 .vs2__head>.vs2__img{grid-area:1/1;width:42px;height:46px}
+  #view .vs2 .vs2__head>.gchip{grid-area:1/2;width:40px;height:40px;font-size:1.55rem}
+  #view .vs2 .vs2__name{grid-column:1/-1}
+  #view .vs2 .vs2__name b{font-size:.865rem}
+  #view .vs2 .vs2__name small{font-size:.73rem}
+  #view .vs2 .vs2__trust{gap:4px}
+  #view .vs2 .vs2__trust .chip{font-size:.69rem;line-height:1.2}
+  #view .vs2>.vs2__line{font-size:.93rem;line-height:1.38;padding:9px 10px}
+}
+@media (min-width:1000px){
+  #view .vs2>.vs2__title{font-size:clamp(2rem,3.8vw,3rem)}
+}
+@media(max-width:385px){
+  body.fp-body .fp-hero h1{font-size:1.85rem}
+  body.fp-body .fp-hero .fp-lead{font-size:.89rem;line-height:1.42}
+  body.fp-body .fp-hero__chips{gap:4px}
+  body.fp-body .fp-hero__chips span{padding:3px 5px;font-size:.645rem}
+  body.fp-body .fp-topbar{margin-block:9px 7px}
+  body.fp-body .fp-searchbox{padding:12px}
+  body.fp-body .fp-searchbox__row{grid-template-columns:minmax(0,1fr) minmax(88px,auto);gap:5px}
+  body.fp-body .fp-inputwrap{padding-inline:7px}
+  body.fp-body .fp-inputwrap .fp-code-icon{display:none} /* decorative icon */
+  body.fp-body #fpSubmit{padding-inline:8px;font-size:.8rem}
+}
