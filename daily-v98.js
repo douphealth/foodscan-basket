@@ -7,6 +7,8 @@ import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/doma
 import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
 import { mountStudioHome, mountStudioSearch, enhanceStudioScanner } from './foodscan-studio-v1.mjs';
+import { TRACK_KEY, validSwaps, untrackSwap, markSwapped, occurrence, occurrenceDelta, planDay, impactWindow, swapStreak, yearPace, changeTone } from './swap-tracker-core-v1.mjs';
+import { REFERENCE_INTAKE, sugarCubes } from './swap-impact-core-v1.mjs';
 
 const LENS_KEY = 'foodscan:lens:v98';
 const DAILY_KEY = 'foodscan:daily:v98';
@@ -392,9 +394,12 @@ function routeInfo() {
 /* Re-drawing is skipped when nothing the card shows has changed: the app mutates the page often, and a card that rebuilds itself on every mutation
  * flickers and replaces the button under the finger (the 98.0.0 draft rebuilt the hub 11 times a second while idle). */
 const lastHtml = new WeakMap();
+/* 108.7: the site's CSP (style-src 'self') blocks style attributes in HTML, so the dials, week bars and meters never filled. Sizes are written as
+ * data-fs-style and applied through the CSSOM, which the CSP allows (the same convention as prices/reader-v85.js). */
+function applyStyles(root) { root?.querySelectorAll?.('[data-fs-style]').forEach(n => { n.style.cssText = n.dataset.fsStyle; n.removeAttribute('data-fs-style'); }); }
 function paint(el, html, after) {
   if (lastHtml.get(el) === html) return false;
-  lastHtml.set(el, html); el.innerHTML = html; after?.(el);
+  lastHtml.set(el, html); el.innerHTML = html; applyStyles(el); after?.(el);
   return true;
 }
 
@@ -457,7 +462,7 @@ function intakeHtml(t, di, aboutOpen) {
     }
     if (!pr) return `<div class="fs99-row fs104-tile fs104-tile--none"><span class="fs104-ring" aria-hidden="true"><b>—</b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${esc(max)}</span></div>`;
     const low = di.missing[k] > 0; if (low) lows.push(t.lowerBound(t.nut[k], di.missing[k]));
-    return `<div class="fs99-row fs104-tile fs99-row--${pr.state}" style="--p:${pr.bar}"><span class="fs104-ring fs99-meter" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pr.pct, 100)}" aria-valuetext="${esc(`${text(v)} · ${pr.pct} % · ${t.state[pr.state]}`)}"><b>${pr.pct}<small>%</small></b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${low ? '≥ ' : ''}${esc(`${k === 'kcal' ? Math.round(v).toLocaleString(el ? 'el' : 'en') : dec(v)} / ${k === 'kcal' ? lim.toLocaleString(el ? 'el' : 'en') : lim} ${unit}`)}</span></div>`;
+    return `<div class="fs99-row fs104-tile fs99-row--${pr.state}" data-fs-style="--p:${pr.bar}"><span class="fs104-ring fs99-meter" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pr.pct, 100)}" aria-valuetext="${esc(`${text(v)} · ${pr.pct} % · ${t.state[pr.state]}`)}"><b>${pr.pct}<small>%</small></b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${low ? '≥ ' : ''}${esc(`${k === 'kcal' ? Math.round(v).toLocaleString(el ? 'el' : 'en') : dec(v)} / ${k === 'kcal' ? lim.toLocaleString(el ? 'el' : 'en') : lim} ${unit}`)}</span></div>`;
   }).join('');
   return `<div class="fs98-sec fs99-intake fs100-wide"><p class="fs98-sec__label">${esc(t.intakeTitle)}</p>
     <div class="fs99-rows fs104-dials">${rows}</div>
@@ -546,7 +551,7 @@ function weekHtml(t, log) {
   const days = wp.rows.map(r => {
     const d = new Date(`${r.day}T12:00:00`), pr = progress(r.sugars, peak);
     const label = pr ? `${long.format(d)}: ${t.nut.sugars} ${dec(r.sugars)} g` : r.entries ? `${long.format(d)}: ${t.noAmount}` : long.format(d);
-    return `<li class="fs100-day${pr ? ' fs100-day--ok' : r.entries ? ' fs100-day--na' : ''}" role="img" aria-label="${esc(label)}" title="${esc(label)}"><i style="height:${pr ? pr.bar : 0}%"></i><span aria-hidden="true">${esc(narrow.format(d))}</span></li>`;
+    return `<li class="fs100-day${pr ? ' fs100-day--ok' : r.entries ? ' fs100-day--na' : ''}" role="img" aria-label="${esc(label)}" title="${esc(label)}"><i data-fs-style="height:${pr ? pr.bar : 0}%"></i><span aria-hidden="true">${esc(narrow.format(d))}</span></li>`;
   }).join('');
   const over = wp.rows.filter(r => (r.salt != null && r.salt > LIMITS.salt)).length;
   const bits = [t.weekLogged(wp.daysLogged)];
@@ -579,9 +584,163 @@ function listHtml(t, list, sum) {
     <ul class="fs99-list fs100-swaps">${rows}</ul>${list.length > 8 ? `<p class="fs99-low">${esc(t.listMore(list.length - 8))}</p>` : ''}<p class="fs99-low">${esc(t.listSub)}</p></div>`;
 }
 
+/* 108.7 · Swap impact: the swaps the shopper chose in the Swap Lab, and what the days they made them added up to (swap-tracker-core-v1.mjs).
+ * Measured, never assumed: a day counts only when they tapped "Swapped today" or logged the alternative in the check-in. The plan is drawn
+ * beside it as a line, never added in. */
+const SWX = {
+  en: {
+    eye: 'Swap impact · measured on the days you swap', title: 'What your swaps added up to',
+    sub: 'Tap “Swapped today” when you make a swap, or log the alternative in the check-in. Only those days are counted.',
+    range: { 1: 'Today', 7: '7 days', 30: '30 days' }, under: { 1: 'today', 7: 'in the last 7 days', 30: 'in the last 30 days' },
+    less: 'less', more: 'more', none: r => (r === 1 ? 'No swap marked yet today.' : 'No swap marked in this period yet.'),
+    plan: v => `Your plan: ${v}`, made: (n, d) => `${n} swap${n === 1 ? '' : 's'} made on ${d} day${d === 1 ? '' : 's'}`,
+    ofPlan: p => `${p}% of your plan`, cubes: n => `≈ ${n} sugar cube${n === 1 ? '' : 's'} (4 g each)`,
+    ri: (p, k) => `${p}% of a day’s ${k} reference intake`, year: (v, k) => `At your plan: ${v} ${k} a year`,
+    bars: 'Each bar is a day you swapped; the dashed line is your plan for an average day.', barDay: (d, v) => `${d}: ${v}`, barNone: d => `${d}: no swap`,
+    swappedToday: 'Swapped today', swappedDone: 'Swapped today ✓', logged: 'Logged in check-in ✓', compare: 'Compare',
+    pattern: (a, u, f) => `${a} ${u} · ${f}× a week`, each: v => `${v} each time`, since: d => `since ${d}`,
+    remove: n => `Stop tracking “${n}”`, removed: n => `Stopped tracking “${n}”.`, marked: n => `Marked “${n}” as swapped today.`, unmarked: n => `Unmarked “${n}” for today.`,
+    streak: n => `${n}-day swap streak`, teaser: 'Track a swap from any product’s Swap Lab to see here what it adds up to, day by day.',
+    about: 'How this is counted',
+    notes: ['A day counts when you tap “Swapped today” (your usual portion is used) or log the alternative in the check-in (the logged amount is used).',
+      'The change is (alternative − original) × amount ÷ 100, only for nutrients both packs report. Missing is never treated as zero.',
+      'Reference intakes: EU Regulation 1169/2011 (sugars 90 g, salt 6 g, saturated fat 20 g, energy 2,000 kcal). Not a health assessment.',
+      'Stored only on this device, and included in your backup.'],
+    nut: { sugars: 'sugars', salt: 'salt', saturatedFat: 'saturated fat', kcal: 'energy', protein: 'protein', fiber: 'fibre' },
+  },
+  el: {
+    eye: 'Αντίκτυπος αλλαγών · μετριέται τις μέρες που αλλάζεις', title: 'Τι πέτυχαν οι αλλαγές σου',
+    sub: 'Πάτα «Το άλλαξα σήμερα» όταν κάνεις την αλλαγή ή κατέγραψε την εναλλακτική στο check-in. Μετράνε μόνο αυτές οι μέρες.',
+    range: { 1: 'Σήμερα', 7: '7 ημέρες', 30: '30 ημέρες' }, under: { 1: 'σήμερα', 7: 'τις τελευταίες 7 ημέρες', 30: 'τις τελευταίες 30 ημέρες' },
+    less: 'λιγότερα', more: 'περισσότερα', dir: { sugars: ['λιγότερα', 'περισσότερα'], saturatedFat: ['λιγότερα', 'περισσότερα'], salt: ['λιγότερο', 'περισσότερο'], kcal: ['λιγότερη', 'περισσότερη'], protein: ['λιγότερη', 'περισσότερη'], fiber: ['λιγότερες', 'περισσότερες'] }, none: r => (r === 1 ? 'Δεν έχεις σημειώσει αλλαγή σήμερα.' : 'Δεν έχεις σημειώσει αλλαγή σε αυτό το διάστημα.'),
+    plan: v => `Το πλάνο σου: ${v}`, made: (n, d) => `${n} ${n === 1 ? 'αλλαγή' : 'αλλαγές'} σε ${d} ${d === 1 ? 'ημέρα' : 'ημέρες'}`,
+    ofPlan: p => `${p}% του πλάνου σου`, cubes: n => `≈ ${n} ${n === 1 ? 'κύβος' : 'κύβοι'} ζάχαρης (4 g ο καθένας)`,
+    ri: (p, k) => `${p}% της ημερήσιας πρόσληψης αναφοράς (${k})`, year: (v, k) => `Με το πλάνο σου: ${v} ${k} τον χρόνο`,
+    bars: 'Κάθε στήλη είναι μια μέρα που άλλαξες· η διακεκομμένη γραμμή είναι το πλάνο σου για μια μέση μέρα.', barDay: (d, v) => `${d}: ${v}`, barNone: d => `${d}: καμία αλλαγή`,
+    swappedToday: 'Το άλλαξα σήμερα', swappedDone: 'Άλλαξε σήμερα ✓', logged: 'Καταγράφηκε στο check-in ✓', compare: 'Σύγκριση',
+    pattern: (a, u, f) => `${a} ${u} · ${f}× την εβδομάδα`, each: v => `${v} κάθε φορά`, since: d => `από ${d}`,
+    remove: n => `Διακοπή παρακολούθησης «${n}»`, removed: n => `Σταμάτησε η παρακολούθηση «${n}».`, marked: n => `Σημειώθηκε η αλλαγή «${n}» για σήμερα.`, unmarked: n => `Αφαιρέθηκε η αλλαγή «${n}» για σήμερα.`,
+    streak: n => `${n} ${n === 1 ? 'ημέρα' : 'ημέρες'} αλλαγών στη σειρά`, teaser: 'Ξεκίνα να παρακολουθείς μια αλλαγή από το Εργαστήριο αλλαγών ενός προϊόντος και θα βλέπεις εδώ τι κερδίζεις, μέρα με τη μέρα.',
+    about: 'Πώς μετράμε',
+    notes: ['Μια μέρα μετράει όταν πατάς «Το άλλαξα σήμερα» (χρησιμοποιείται η συνηθισμένη σου ποσότητα) ή καταγράφεις την εναλλακτική στο check-in (χρησιμοποιείται η ποσότητα που κατέγραψες).',
+      'Η διαφορά είναι (εναλλακτική − αρχικό) × ποσότητα ÷ 100, μόνο για θρεπτικά που αναφέρουν και οι δύο συσκευασίες. Ό,τι λείπει δεν μετράει ποτέ ως μηδέν.',
+      'Προσλήψεις αναφοράς: Κανονισμός ΕΕ 1169/2011 (σάκχαρα 90 g, αλάτι 6 g, κορεσμένα 20 g, ενέργεια 2.000 kcal). Δεν είναι αξιολόγηση υγείας.',
+      'Αποθηκεύεται μόνο σε αυτή τη συσκευή και περιλαμβάνεται στο αντίγραφο ασφαλείας.'],
+    nut: { sugars: 'σάκχαρα', salt: 'αλάτι', saturatedFat: 'κορεσμένα λιπαρά', kcal: 'ενέργεια', protein: 'πρωτεΐνη', fiber: 'φυτικές ίνες' },
+  },
+};
+const SWAP_ORDER = ['sugars', 'saturatedFat', 'salt', 'kcal', 'fiber', 'protein'];
+let swapRange = 7;
+const getTracked = () => validSwaps(readJSON(TRACK_KEY, []));
+/** Rounded for reading: 1.08 kg, 252 g, 3.6 g, 0.23 g, 996 kcal. */
+function swapAmount(n, key) {
+  const a = Math.abs(n), loc = isEl() ? 'el-GR' : 'en-GB', f = d => new Intl.NumberFormat(loc, { maximumFractionDigits: d }).format;
+  if (key === 'kcal') return `${f(0)(Math.round(a))} kcal`;
+  if (a >= 1000) return `${f(a >= 10000 ? 1 : 2)(a / 1000)} kg`;
+  if (a > 0 && a < 0.01) return `<${f(2)(0.01)} g`;
+  return `${f(a >= 10 ? 0 : a >= 1 ? 1 : 2)(a)} g`;
+}
+const signed = (n, key) => (Math.abs(n) < 1e-9 ? swapAmount(0, key) : (n < 0 ? '−' : '+') + swapAmount(n, key));
+/** The nutrient the card leads with: the largest planned change as a share of its reference intake (sugars on a tie). */
+function swapLead(swaps) {
+  const pace = yearPace(swaps);
+  let best = null, score = -1;
+  for (const k of SWAP_ORDER) {
+    const v = pace[k]; if (!Number.isFinite(v) || Math.abs(v) < 1e-9) continue;
+    const ri = REFERENCE_INTAKE[k] || null, s = ri ? Math.abs(v) / ri : 0;
+    if (s > score + 1e-9) { best = k; score = s; }
+  }
+  return best || SWAP_ORDER.find(k => swaps.some(s => s.per100?.[k])) || null;
+}
+
+function swapsHtml(log, hasRecords) {
+  const x = SWX[lang()], swaps = getTracked(), td = todayKey();
+  if (!swaps.length) return hasRecords ? `<div class="fs98-sec fs108-teaser"><p class="fs98-sub">${esc(x.teaser)}</p></div>` : '';
+  const win = impactWindow(swaps, log, td, 30), range = [1, 7, 30].includes(swapRange) ? swapRange : 7;
+  const rows = win.rows.slice(-range), sum = (pick, k) => rows.reduce((s, r) => s + (r[pick][k] ?? 0), 0);
+  const lead = swapLead(swaps), gainDir = lead === 'protein' || lead === 'fiber' ? 1 : -1;   // the direction drawn as a gain: less sugars, salt, fat, energy; more protein, fibre
+  const actual = lead ? sum('actual', lead) : 0, plan = lead ? sum('plan', lead) : 0;
+  const occurrences = rows.reduce((s, r) => s + r.made, 0), active = rows.filter(r => r.made).length;
+  const streak = swapStreak(swaps, log, td), pace = yearPace(swaps);
+  const leadName = lead ? x.nut[lead] : '';
+  const tone = lead ? changeTone(lead, actual) : 'same';
+  const share = lead && REFERENCE_INTAKE[lead] ? Math.abs(actual) / range / REFERENCE_INTAKE[lead] * 100 : null;   // average day, as a share of a day's reference intake
+  const pct = share == null || share === 0 ? '' : share >= 1 ? String(Math.round(share)) : '<1';
+  const ofPlan = plan && Math.sign(plan) === Math.sign(actual) ? Math.round(actual / plan * 100) : null;
+  const cubes = lead === 'sugars' && actual < 0 ? sugarCubes(-actual) : 0;
+
+  const tabs = [1, 7, 30].map(r => `<button type="button" class="fs108-tab" data-fs108-range="${r}" aria-pressed="${r === range}">${esc(x.range[r])}</button>`).join('');
+  const hero = actual
+    ? `<p class="fs108-big fs108-big--${esc(tone)}"><span class="fs108-num">${esc(signed(actual, lead))}</span> <span class="fs108-word">${esc((x.dir?.[lead] || [x.less, x.more])[actual < 0 ? 0 : 1])} ${esc(leadName)}</span></p>
+       <p class="fs108-meta">${esc(x.under[range])} · ${esc(x.made(occurrences, active))}${ofPlan != null ? ` · ${esc(x.ofPlan(ofPlan))}` : ''}</p>
+       ${pct ? `<p class="fs108-ri"><span class="fs108-ri__bar" data-fs-style="--fs108-w:${Math.min(100, share).toFixed(1)}%"></span><span>${esc(x.ri(pct, leadName))}${range > 1 ? ` · ${esc(isEl() ? 'μέσος όρος ημέρας' : 'average day')}` : ''}</span></p>` : ''}
+       ${cubes ? `<p class="fs108-cubes"><span aria-hidden="true">${'<i></i>'.repeat(Math.min(cubes, 12))}${cubes > 12 ? '<b>…</b>' : ''}</span>${esc(x.cubes(cubes))}</p>` : ''}`
+    : `<p class="fs108-big fs108-big--same"><span class="fs108-num">0</span> <span class="fs108-word">${esc(x.none(range))}</span></p>
+       ${plan ? `<p class="fs108-meta">${esc(x.plan(`${signed(plan, lead)} ${leadName} ${x.under[range]}`))}</p>` : ''}`;
+
+  // Bars: the last 14 days (30 in the month view) of the lead nutrient's measured change; the dashed line is the plan for an average day.
+  const barRows = win.rows.slice(range === 30 ? -30 : -14), loc = isEl() ? 'el' : 'en-GB';
+  const dayName = new Intl.DateTimeFormat(loc, { weekday: 'short', day: 'numeric', month: 'short' });
+  const gains = barRows.map(r => Math.max(0, gainDir * (r.actual[lead] ?? 0)));
+  const planDayVal = lead ? Math.max(0, gainDir * (win.rows.at(-1).plan[lead] ?? 0)) : 0;
+  const peak = Math.max(planDayVal * 1.25, ...gains, 1e-9);
+  const bars = barRows.map((r, i) => {
+    const g = gains[i], d = dayName.format(new Date(`${r.day}T12:00:00`));
+    const label = g ? x.barDay(d, `${signed(r.actual[lead], lead)} ${leadName}`) : x.barNone(d);
+    return `<li class="fs108-bar${r.day === td ? ' fs108-bar--today' : ''}${g ? '' : ' fs108-bar--none'}" title="${esc(label)}"><i data-fs-style="--fs108-h:${(g / peak * 100).toFixed(1)}%"></i></li>`;
+  }).join('');
+  const chart = lead ? `<div class="fs108-chart" role="img" aria-label="${esc(x.bars)}"><ol class="fs108-bars" data-fs-style="--fs108-n:${barRows.length}">${bars}</ol>${planDayVal ? `<span class="fs108-planline" data-fs-style="--fs108-p:${(planDayVal / peak * 100).toFixed(1)}%" aria-hidden="true"></span>` : ''}</div><p class="fs99-low">${esc(x.bars)}</p>` : '';
+
+  const chips = SWAP_ORDER.filter(k => k !== lead).map(k => [k, sum('actual', k)]).filter(([, v]) => Math.abs(v) >= 0.005)
+    .map(([k, v]) => `<span class="fs108-chip fs108-chip--${esc(changeTone(k, v))}">${esc(x.nut[k])} <b>${esc(signed(v, k))}</b></span>`).join('');
+  const yearLine = lead && Number.isFinite(pace[lead]) && Math.abs(pace[lead]) > 1e-9 ? `<p class="fs108-year">${esc(x.year(signed(pace[lead], lead), leadName))}</p>` : '';
+
+  const dates = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short' });
+  const items = swaps.map(s => {
+    const o = occurrence(s, td, log.filter(e => e.day === td)), logged = o?.source === 'logged', done = !!o;
+    const each = lead && s.per100[lead] ? occurrenceDelta(s, s.amount)[lead] : null;
+    const name = `${s.orig.name} → ${s.alt.name}`;
+    const g = l => `<span class="fs98-grade fs98-grade--${esc(l || 'U')}">${esc(l || '—')}</span>`;
+    return `<li class="fs108-swap${done ? ' fs108-swap--done' : ''}">
+      <span class="fs108-grades" aria-hidden="true">${g(s.orig.grade)}<span class="fs108-arrow">→</span>${g(s.alt.grade)}</span>
+      <span class="fs108-swap__t"><a href="#/compare/${esc(s.orig.code)}/${esc(s.alt.code)}" title="${esc(x.compare)}"><span class="fs108-from">${esc(s.orig.name)}</span> <span aria-hidden="true">→</span><span class="sr"> → </span> <strong>${esc(s.alt.name)}</strong></a>
+        <small>${esc(x.pattern(dec(s.amount), s.basis, s.frequency))}${each != null && Math.abs(each) > 1e-9 ? ` · ${esc(x.each(`${signed(each, lead)} ${leadName}`))}` : ''} · ${esc(x.since(dates.format(new Date(`${s.start}T12:00:00`))))}</small></span>
+      <span class="fs108-swap__a">${logged ? `<span class="fs108-done">${esc(x.logged)}</span>` : `<button type="button" class="fs98-btn fs98-btn--sm fs108-toggle" data-fs108-done="${esc(s.id)}" data-fs108-name="${esc(name)}" aria-pressed="${done}">${esc(done ? x.swappedDone : x.swappedToday)}</button>`}
+        <button type="button" class="fs99-x" data-fs108-rm="${esc(s.id)}" data-fs108-name="${esc(name)}" aria-label="${esc(x.remove(name))}">✕</button></span></li>`;
+  }).join('');
+
+  return `<div class="fs98-sec fs108-impact fs108-impact--${esc(tone)}">
+    <div class="fs108-head"><div><p class="fs98-eyebrow">${esc(x.eye)}</p><h3 class="fs98-title fs108-title">${esc(x.title)}</h3></div>${streak > 0 ? `<span class="fs98-badge fs98-badge--good fs108-streak">${esc(x.streak(streak))}</span>` : ''}</div>
+    <div class="fs108-tabs" role="group" aria-label="${esc(x.title)}">${tabs}</div>
+    <div class="fs108-hero" aria-live="polite">${hero}</div>
+    ${chart}
+    ${chips ? `<p class="fs108-chips">${chips}</p>` : ''}
+    ${yearLine}
+    <ul class="fs108-swaps">${items}</ul>
+    <details class="fs99-about"><summary>${esc(x.about)}</summary><ul class="fs99-notes">${x.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul><p class="fs99-low">${esc(x.sub)}</p></details>
+  </div>`;
+}
+
+function wireSwaps(h, view, after) {
+  const x = SWX[lang()];
+  h.querySelectorAll('[data-fs108-range]').forEach(b => b.addEventListener('click', () => {
+    swapRange = Number(b.dataset.fs108Range); renderHub(view);
+    view.querySelector(`[data-fs108-range="${swapRange}"]`)?.focus({ preventScroll: true });
+  }));
+  h.querySelectorAll('[data-fs108-done]').forEach(b => b.addEventListener('click', () => {
+    const on = b.getAttribute('aria-pressed') !== 'true', id = b.dataset.fs108Done;
+    if (!writeJSON(TRACK_KEY, markSwapped(getTracked(), id, todayKey(), on))) return;
+    after(on ? x.marked(b.dataset.fs108Name) : x.unmarked(b.dataset.fs108Name));
+    view.querySelector(`[data-fs108-done="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }));
+  h.querySelectorAll('[data-fs108-rm]').forEach(b => b.addEventListener('click', () => {
+    if (writeJSON(TRACK_KEY, untrackSwap(getTracked(), b.dataset.fs108Rm))) after(x.removed(b.dataset.fs108Name));
+  }));
+}
+
 function renderHub(view) {
   const records = readAllRecords(), log = getDailyLog(), list = getList(), t = tr(), el = isEl();
-  const welcome = !records.size && !log.length && !list.length;
+  const welcome = !records.size && !log.length && !list.length && !getTracked().length;
   let hub = view.querySelector('.fs98-hub');
   if (!hub) { hub = document.createElement('section'); hub.className = 'fs98-hub'; }
   const studio = view.querySelector(':scope > .view > .fs-studio');
@@ -629,6 +788,7 @@ function renderHub(view) {
     <p class="fs104-meta"><time datetime="${esc(td)}">${esc(dateWords)}</time><span>${esc(t.summary(di.entries, savedRows.length, abCount))}</span></p>
     ${locTop ? locHtml(t, lang()) : ''}
     ${intakeHtml(t, di, aboutOpen)}
+    ${swapsHtml(log, records.size > 0)}
     <div class="fs98-sec fs100-wide fs104-quick"><p class="fs98-sec__label">${esc(t.quickLogLabel)}</p><div class="fs98-chips fs104-scroller">${chips}</div>${pickRec ? pickerHtml(pickRec.product) : ''}<p class="fs98-status" id="fs98-hub-status" role="status" aria-live="polite"></p></div>
     ${todayListHtml(t, todayRows)}
     ${weekHtml(t, log)}
@@ -646,6 +806,7 @@ function renderHub(view) {
     wirePicker(h.querySelector('.fs99-pick'), pickRec?.product, after);
     h.querySelectorAll('[data-fs99-rm]').forEach(b => b.addEventListener('click', () => { if (removeDailyLog(Number(b.dataset.fs99Rm), b.dataset.fs99Key)) after(t.removedMsg(b.dataset.fs99Name)); }));
     h.querySelectorAll('[data-fs100-rm]').forEach(b => b.addEventListener('click', () => { writeJSON(LIST_KEY, listRemove(getList(), b.dataset.fs100Rm)); after(t.listRemovedMsg(b.dataset.fs100Name)); }));
+    wireSwaps(h, view, after);
   });
 }
 
@@ -713,7 +874,7 @@ function renderProductTrust(view, code) {
     </div>
     <p class="fs100-srcline"><span class="fs98-stat__k">${esc(t.srcLabel)}</span><span class="fs98-badge fs100-src fs100-src--${esc(src)}" title="${esc(t.srcTip[src])}">${esc(t.src[src])}</span></p>
     <p class="fs98-sub">${esc(t.sourceUpdated)}: ${esc(sourceDate && Number.isFinite(sourceDate.getTime()) ? sourceDate.toLocaleDateString(el ? 'el-GR' : 'en-GB') : t.unknownDate)}</p>
-    <div><span class="fs98-stat__k">${esc(t.compLabel(aud.have, aud.total))}${aud.missing.length ? ' · ' + esc(t.missingList(aud.missing.map(k => t.fields[k] || k))) : ''}</span><div class="fs98-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
+    <div><span class="fs98-stat__k">${esc(t.compLabel(aud.have, aud.total))}${aud.missing.length ? ' · ' + esc(t.missingList(aud.missing.map(k => t.fields[k] || k))) : ''}</span><div class="fs98-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i data-fs-style="width:${pct}%"></i></div></div>
     <ul class="fs98-checks">${checks.map(c => `<li><span class="fs98-dot ${c.tone === 'warn' ? 'fs98-dot--warn' : c.tone === 'bad' ? 'fs98-dot--bad' : c.tone === 'soft' ? 'fs98-dot--soft' : ''}"></span><span>${esc(c.text)}${c.sugarSource ? ` · <a href="${SUGAR_SOURCE}" target="_blank" rel="noopener noreferrer">${el ? "Όρια ΗΒ ανά 100" : "UK per-100 guide"}</a>` : ""}</span></li>`).join('')}</ul>
     ${lensBadges ? `<div class="fs98-sec"><div class="fs98-chips">${lensBadges}</div></div>` : ''}
     ${priorityChoice ? `<div class="fs98-sec"><p class="fs98-sec__label">${esc(t.priorityTitle)}</p><p><strong>${esc(priorityChoice.product.name)}</strong> · ${esc(priorityChoice.gained.map(id=>LENSES.find(l=>l.id===id)?.[el?'el':'en']).filter(Boolean).join(' · '))}</p><a class="fs98-btn fs98-btn--sm" href="#/compare/${esc(p.barcode)}/${esc(priorityChoice.product.barcode)}" data-fsi-candidate="${esc(priorityChoice.product.barcode)}">${esc(t.priorityCompare)}</a><p class="fs98-sub">${esc(t.priorityFrom)}</p></div>` : ''}
@@ -836,7 +997,7 @@ function openCompareModal() {
 function exportBackup() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && BACKUP_KEY.test(k)) data[k] = localStorage.getItem(k); }
-  const blob = new Blob([JSON.stringify({ app: 'FoodScan', version: '108.6.0', exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'FoodScan', version: '108.7.0', exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `foodscan-backup-${todayKey()}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
@@ -1026,7 +1187,7 @@ function sync() {
   if (r.page === 'product') { ensureSwapButtons(view, r.code); ensureProductImpact(view, r.code); }
   // Exact storage revision tokens: skip repaint when no input has changed.
   const qk = r.page === 'product' ? globalThis.__fs85quick?.get(r.code) : null;
-  const mk = marketNow(), key = [r.page, r.code, lang(), `${mk.code}:${mk.source}:${mk.suggest || ''}`, readSig(PORTION_KEY), recordsKey(currentLabels), readSig('fs591:source-snapshots'), readSig('fs13:profile'), priorityDepsVersion, readSig(DAILY_KEY), readSig(LENS_KEY), readSig(COMPARE_KEY), readSig(LIST_KEY), priceVersion, qk ? `${qk.kind}:${qk.state}` : '', todayKey()].join('\u0001');
+  const mk = marketNow(), key = [r.page, r.code, lang(), `${mk.code}:${mk.source}:${mk.suggest || ''}`, readSig(PORTION_KEY), recordsKey(currentLabels), readSig('fs591:source-snapshots'), readSig('fs13:profile'), priorityDepsVersion, readSig(DAILY_KEY), readSig(LENS_KEY), readSig(COMPARE_KEY), readSig(LIST_KEY), readSig(TRACK_KEY), priceVersion, qk ? `${qk.kind}:${qk.state}` : '', todayKey()].join('\u0001');
   const present = r.page === 'home' ? !!view.querySelector('.fs98-hub') : r.page === 'product' ? !!view.querySelector('.fs98-trust') : true;
   if (key === lastKey && present) return;
   lastKey = key;

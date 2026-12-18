@@ -52,6 +52,7 @@
     "/release-qa/prices/*",
     "/swap-impact-core-v1.mjs",
     "/swap-impact-ui-v1.mjs",
+    "/swap-tracker-core-v1.mjs",
     "/foodscan-studio-v1.css",
     "/foodscan-studio-v1.mjs",
     "/foodscan-workbench-v1.css",

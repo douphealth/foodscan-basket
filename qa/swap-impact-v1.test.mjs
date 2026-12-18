@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {sugarScale,mergeLabel,confirmedBasis} from '../daily-v98-core.mjs';
-import {nutritionEvidence,scenario,basisOK,confirmImpactBasis,impactTone,impactPeriods,projectionScale,impactCounterpoint} from '../swap-impact-core-v1.mjs';
+import {nutritionEvidence,scenario,basisOK,confirmImpactBasis,impactTone,impactPeriods,projectionScale,impactCounterpoint,PERIODS} from '../swap-impact-core-v1.mjs';
 const p=(barcode,sugars,extra={})=>({barcode,name:'Food '+barcode,brand:'Brand',basis:'g',basisSource:'label',nutrition:{sugars},...extra});
 test('recorded zero wins over estimates; missing values are never zero',()=>{
  const a=nutritionEvidence(p('12345678',0),[p('12345679',10)],()=>true);
@@ -35,7 +35,7 @@ test('integration is lazy, profile guarded, versioned and does not change grade 
  assert.match(daily,/import\('\.\/swap-impact-ui-v1\.mjs'\)/);
  assert.match(daily,/ensureProductImpact\(view, r\.code\)/);
  assert.match(ui,/profileOK\(b\)/);assert.match(ui,/a\.basis!==b\.basis/);
- assert.match(sw,/foodscan-ui11-108\.6\.0/);
+ assert.match(sw,/foodscan-ui12-108\.7\.0/);
 });
 
 test('frontend cache and reload handshake agree without relabelling the API release',async()=>{
@@ -44,7 +44,7 @@ test('frontend cache and reload handshake agree without relabelling the API rele
  const cache=sw.match(/const CACHE = '([^']+)'/)[1],build=native.match(/export const BUILD = '([^']+)'/)[1],version=worker.match(/var VERSION = "([^"]+)"/)[1];
  assert.equal(cache,build);assert.ok(cache.endsWith('-'+version));assert.equal(cache.startsWith('foodscan-'+version),false);
  assert.match(native,/b === BUILD/);
- for(const path of ['/swap-impact-core-v1.mjs','/swap-impact-ui-v1.mjs']){assert.ok(sw.includes("'"+path+"'"));assert.ok(JSON.parse(routes).exclude.includes(path));}
+ for(const path of ['/swap-impact-core-v1.mjs','/swap-impact-ui-v1.mjs','/swap-tracker-core-v1.mjs']){assert.ok(sw.includes("'"+path+"'"));assert.ok(JSON.parse(routes).exclude.includes(path));}
 });
 
 test('week and month show both benefits and costs; neutral energy is not a health verdict',()=>{
@@ -69,13 +69,13 @@ test('unit confirmation requires an explicit unit and never mutates the source r
  assert.equal(confirmImpactBasis({...raw,basisSource:'label'},'ml'),null);
  assert.equal(nutritionEvidence({...p('12345678',3),labelPhoto:true,provenance:'off'}).sugars.kind,'mixed');
 });
-test('visual integration serves suggested, pinned and linked pairs, with three accessible periods',async()=>{
+test('visual integration serves suggested, pinned and linked pairs, with four accessible periods',async()=>{
  const read=path=>readFile(new URL(path,import.meta.url),'utf8');
  const [daily,ui,css]=await Promise.all([read('../daily-v98.js'),read('../swap-impact-ui-v1.mjs'),read('../daily-v98.css')]);
  assert.match(daily,/IntersectionObserver/);assert.match(daily,/hero\.after\(slot\)/);
- assert.match(ui,/for\(const horizon of \['day','week','month'\]\)/);assert.match(ui,/confirmImpactBasis\(p,unit\)/);
+ assert.match(ui,/for\(const horizon of PERIODS\)/);assert.deepEqual(PERIODS,['day','week','month','year']);assert.match(ui,/confirmImpactBasis\(p,unit\)/);
  assert.match(ui,/if\(!profileOK\(a\)\|\|!profileOK\(b\)\)/);
- assert.match(ui,/peers\.addEventListener\('toggle'/);assert.match(css,/\.fsi-periods\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(ui,/peers\.addEventListener\('toggle'/);assert.match(css,/\.fsi-periods\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
  assert.match(daily,/ensureCompareImpact\(view, r\)/);assert.match(daily,/loadImpact\(host, x\.barcode, y\.barcode\)/);
  assert.doesNotMatch(daily,/50 g WHO limit|LIMITS\.sugars/);
  assert.match(ui,/setAttribute\('aria-pressed',String\(h===period\)\)/);
@@ -105,11 +105,29 @@ test('cross-unit, unknown, disputed and impossible figures do not produce projec
  assert.equal(get(ml).tone,'missing');assert.equal(get(ml).day.delta,null);
  for(const value of [undefined,null,Infinity,-2,'4',105])assert.equal(get(nutritionEvidence(p('12345679',value))).tone,'missing');
  for(const basisSource of ['category','assumed','mystery',null])assert.equal(confirmedBasis(p('12345678',2,{basisSource})),false);
+ // A drink known only from its category ("100g" column, no unit on the record) still needs the shopper's confirmation.
  const conflict=p('12345678',2,{basis:'ml',basisSource:'declared',nutritionPer:'100g'});
  assert.equal(confirmedBasis(conflict),false);
  assert.equal(confirmedBasis(confirmImpactBasis(conflict,'ml')),true);
  assert.equal(confirmedBasis({...conflict,nutritionPer:'100ml'}),true);
  assert.equal(confirmedBasis({...conflict,nutritionPer:'100ml',partial:true}),false);
+ // 108.7: Open Food Facts' one per-100 column is "100g" for liquids too; a pack or serving in ml makes it per 100 ml.
+ assert.equal(confirmedBasis({...conflict,quantity:'330 ml',servingAmount:330,servingUnit:'ml'}),true);
+ assert.equal(confirmedBasis({...conflict,quantity:'1,5 L'}),true);
+ assert.equal(confirmedBasis({...conflict,quantity:'6 x 33 cl'}),true);
+ assert.equal(confirmedBasis({...conflict,quantity:'500 g'}),false);
+ assert.equal(confirmedBasis({...conflict,quantity:'330 ml',servingUnit:'g'}),false);
+ assert.equal(confirmedBasis({...conflict,basis:'g',nutritionPer:'100ml',quantity:'330 ml'}),false);
+});
+test('the live Coca-Cola record (nutrition_data_per 100g, 330 ml can) reaches the Swap Lab chart',async()=>{
+ const {parseProduct}=await import('../assets/domain-v111.mjs');
+ const raw={code:'5449000000996',product_name:'Coca-Cola Original',brands:'Coca-Cola',quantity:'330 ml',serving_size:'330 ml',serving_quantity:330,serving_quantity_unit:'ml',product_quantity_unit:'ml',
+  nutrition_data_per:'100g',categories_tags:['en:beverages','en:carbonated-drinks','en:sodas','en:colas'],
+  nutriments:{'energy-kcal_100g':42,energy_100g:180,carbohydrates_100g:10.6,sugars_100g:10.6,fat_100g:0,'saturated-fat_100g':0,proteins_100g:0,salt_100g:0,sodium_100g:0}};
+ const prod=parseProduct({status:1,product:raw},raw.code);
+ assert.equal(prod.basis,'ml');assert.equal(prod.nutritionPer,'100g');
+ assert.equal(confirmedBasis(prod),true);
+ assert.equal(nutritionEvidence(prod).sugars.value,10.6);
 });
 
 test('UK total-sugar concentration is type-specific, uses strict high thresholds and ignores hypothetical portion size',()=>{
@@ -133,6 +151,7 @@ test('a drink label cannot acquire the missing per-gram nutrients of an older re
 
 test('projection axis is zero-based, readable and fixed for the full selected nutrient series',()=>{
  assert.deepEqual(projectionScale(771.43),{top:800,ticks:[800,600,400,200,0]});
+ assert.deepEqual(projectionScale(1079.1),{top:1500,ticks:[1500,1000,500,0]},'only as many round steps as the data needs');
  assert.deepEqual(projectionScale(.83),{top:1,ticks:[1,.75,.5,.25,0]});
  assert.deepEqual(projectionScale(0),{top:1,ticks:[0]});
  assert.equal(projectionScale(NaN),null);
