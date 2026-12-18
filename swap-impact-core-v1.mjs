@@ -37,9 +37,41 @@ export function nutritionEvidence(p,peers=[],eligible=()=>false){
  }
  return out;
 }
+/* 108.7: the periods of the Swap Lab and the swap tracker. A month is 30 average days and a year 365, both projections of the same
+ * weekly pattern (never a calendar forecast). */
+export const PERIOD_DAYS = Object.freeze({day:1,week:7,month:30,year:365});
+export const PERIODS = Object.freeze(['day','week','month','year']);
+/* EU Reference Intakes for an average adult (Regulation (EU) No 1169/2011, Annex XIII Part B): the "% RI" printed on packs. They are
+ * for TOTAL sugars (not free sugars), so they match what a label reports. Fibre has no RI in the regulation: 25 g is EFSA's adequate
+ * intake for adults (EFSA Journal 2010;8(3):1462). Reference values for a label, not personal targets. */
+export const REFERENCE_INTAKE = Object.freeze({kcal:2000,fat:70,saturatedFat:20,carbohydrates:260,sugars:90,protein:50,salt:6,fiber:25});
+export const RI_SOURCE = 'https://eur-lex.europa.eu/eli/reg/2011/1169/oj';
+/** The change on an average day as a share of that nutrient's reference intake (signed; 0.4 = 40 % of a day's RI). The same at any
+ * period because a week's change is compared with a week of reference intakes. null when unknown. */
+export function referenceShare(entry){
+ const row=entry?.day, ri=REFERENCE_INTAKE[entry?.key];
+ return row&&Number.isFinite(row.delta)&&ri>0?row.delta/ri:null;
+}
+/** Sugar cubes of 4 g (the size the product card already uses), rounded; 0 below half a cube. */
+export const SUGAR_CUBE_G=4;
+export const sugarCubes=grams=>Number.isFinite(grams)&&grams>0?Math.round(grams/SUGAR_CUBE_G):0;
+/** Level teaspoons of salt (about 6 g each, the same as the salt RI). */
+export const SALT_TSP_G=6;
+/** The nutrient to lead with: the measured advantage with the largest share of its reference intake among the priority nutrients
+ * (sugars first on a tie), else sugars when known, else the first known row. Never an estimated range that crosses zero. */
+export function leadNutrient(entries){
+ const known=(entries||[]).filter(x=>x&&x.tone!=='missing'&&x.tone!=='uncertain');
+ const ranked=known.filter(x=>x.tone==='advantage').map(x=>({x,s:Math.abs(referenceShare(x)??0)})).sort((p,q)=>q.s-p.s||(p.x.key==='sugars'?-1:q.x.key==='sugars'?1:0));
+ return ranked[0]?.x.key||known.find(x=>x.key==='sugars')?.key||known[0]?.key||'sugars';
+}
+/** Steps between two Nutri-Score letters (E to A is +4); null when either is unknown. */
+export function gradeSteps(from,to){
+ const r='ABCDE', a=r.indexOf(String(from||'')), b=r.indexOf(String(to||''));
+ return a<0||b<0||!from||!to?null:a-b;
+}
 export function scenario(a,b,amount,frequency,horizon='serving'){
- if(!bounds(amount,1,1000)||!Number.isInteger(frequency)||!bounds(frequency,1,21)||!['serving','day','week','month'].includes(horizon))return [];
- const factor=amount/100*(horizon==='serving'?1:horizon==='day'?frequency/7:horizon==='week'?frequency:frequency*30/7);
+ if(!bounds(amount,1,1000)||!Number.isInteger(frequency)||!bounds(frequency,1,21)||!['serving','day','week','month','year'].includes(horizon))return [];
+ const factor=amount/100*(horizon==='serving'?1:horizon==='week'?frequency:frequency*PERIOD_DAYS[horizon]/7);
  return METRICS.map(([key])=>{
   const x=a?.[key],y=b?.[key];
   if(!x||!y||x.basis!==y.basis||!['g','ml'].includes(x.basis)||![x.value,y.value,x.lo,x.hi,y.lo,y.hi].every(v=>plausible(key,v,x.basis))||x.lo>x.value||x.hi<x.value||y.lo>y.value||y.hi<y.value)return {key,a:x||null,b:y||null,delta:null,factor};
@@ -70,7 +102,8 @@ export function impactPeriods(a,b,amount,frequency){
  const day=scenario(a,b,amount,frequency,'day');
  const week=scenario(a,b,amount,frequency,'week');
  const month=scenario(a,b,amount,frequency,'month');
- return week.map((row,i)=>({key:row.key,tone:impactTone(row),serving:serving[i],day:day[i],week:row,month:month[i]}));
+ const year=scenario(a,b,amount,frequency,'year');
+ return week.map((row,i)=>({key:row.key,tone:impactTone(row),serving:serving[i],day:day[i],week:row,month:month[i],year:year[i]}));
 }
 
 // Highlight one genuine counterpoint without concluding that either food is healthier.
@@ -89,7 +122,9 @@ export function impactCounterpoint(entries, selected) {
 export function projectionScale(maximum){
  if(!finite(maximum))return null;
  if(maximum===0)return {top:1,ticks:[0]};
+ // Up to four round steps, and only as many as the data needs: 1,079 g tops out at 1,500 g, not 2,000 g.
  const raw=Math.max(maximum/4,1e-8), decade=10**Math.floor(Math.log10(raw));
  const step=([1,2,2.5,5,10].find(n=>n*decade>=raw)??10)*decade;
- return {top:4*step,ticks:[4,3,2,1,0].map(n=>Number((n*step).toPrecision(12)))};
+ const count=Math.max(1,Math.min(4,Math.ceil(Number((maximum/step).toPrecision(12)))));
+ return {top:Number((count*step).toPrecision(12)),ticks:Array.from({length:count+1},(_,i)=>Number(((count-i)*step).toPrecision(12)))};
 }

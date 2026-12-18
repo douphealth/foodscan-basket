@@ -449,11 +449,29 @@ export function canWarmReport({ready=false,hidden=false,saveData=false,effective
 
 // A pack volume or food category alone does not override an explicit, conflicting label.
 // A scenario-only confirmation is a copy, never written back to the product or its grade.
+//
+// Open Food Facts stores every product's numbers under one per-100 column whose only values are "100g" and "serving": its
+// nutriments are *_100g keys, and for a liquid that column IS per 100 ml (the OFF form reads "per 100 g / 100 ml" and the
+// official Nutri-Score drinks table is applied to those same numbers). So nutrition_data_per "100g" on a product sold in
+// millilitres is the database's normal encoding, not a conflict. Until 108.7 this rule rejected it, which withheld the Swap Lab
+// chart, the sugar band, My Lens and the compare highlights for practically every drink read live (Coca-Cola, juices, milks).
+// It is accepted when the record itself shows a liquid unit (pack or serving in ml/cl/dl/l) and no solid one; a drink known
+// only from its category still needs the shopper's confirmation, as before.
+const LIQUID_UNIT = /\d\s*(?:ml|cl|dl|l|lt|litre|liter|λτ|λίτρ)\b/i;
+const SOLID_UNIT = /\d\s*(?:kg|g|gr|mg|γρ)\b/i;
+export function liquidEvidence(p) {
+  const texts = [p?.quantity, p?.servingSize].map(x => String(x ?? ''));
+  const liquid = p?.servingUnit === 'ml' || texts.some(x => LIQUID_UNIT.test(x)) || packOf(p)?.unit === 'ml';
+  const solid = p?.servingUnit === 'g' || texts.some(x => SOLID_UNIT.test(x));
+  return liquid && !solid;
+}
 export function confirmedBasis(p) {
   if (!p || p.partial || !['g', 'ml'].includes(p.basis)) return false;
   if (p.basisSource === 'label' || p.basisSource === 'user-confirmed') return true;
   if (!['declared', 'units'].includes(p.basisSource)) return false;
-  return !(p.nutritionPer === '100g' && p.basis !== 'g' || p.nutritionPer === '100ml' && p.basis !== 'ml');
+  if (p.nutritionPer === '100ml' && p.basis !== 'ml') return false;
+  if (p.nutritionPer === '100g' && p.basis === 'ml') return liquidEvidence(p);
+  return !(p.nutritionPer === '100g' && p.basis !== 'g');
 }
 
 // Tables 2 & 3: a per-100 reference, not the full front-of-pack label (which also

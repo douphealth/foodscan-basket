@@ -663,7 +663,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
  * different build, the page reloads itself if it is in the background or idle on a non-input route; otherwise it shows a
  * small refresh bar so a scan or typing is never interrupted. */
 // Match the frontend service-worker cache revision, not the API release alone.
-export const BUILD = 'foodscan-ui11-108.6.0';
+export const BUILD = 'foodscan-ui12-108.7.0';
 function updateBar() {
   if (document.querySelector('.fp75-update')) return;
   const bar = document.createElement('div'); bar.className = 'fp75-update'; bar.setAttribute('role', 'status');

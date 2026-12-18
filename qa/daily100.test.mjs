@@ -165,7 +165,7 @@ test('swap list summary: totals use only CURRENT prices in one currency; cheaper
 test('fix 1: a new phone gets a compact welcome with My Lens and Restore backup (the hub is no longer removed when empty)', () => {
   assert.ok(src.includes('welcomeSub'));
   assert.doesNotMatch(src, /a first-time visitor sees the app's own scan screen/);
-  assert.match(src, /const welcome = !records\.size && !log\.length && !list\.length;/);
+  assert.match(src, /const welcome = !records\.size && !log\.length && !list\.length && !getTracked\(\)\.length;/);
   const welcome = src.slice(src.indexOf('if (welcome) {'), src.indexOf('const savedRows'));
   assert.ok(welcome.includes('moreHtml(') && welcome.includes('wireMore('), 'the welcome includes the lens and backup block and wires it');
   assert.match(src, /data-fs98-import/);
